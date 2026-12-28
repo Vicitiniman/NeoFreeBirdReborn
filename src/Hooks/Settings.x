@@ -4,6 +4,7 @@
 //
 
 #import "HookHelpers.h"
+#import "Settings/ModernSettingsPageViewController.h"
 
 static UIFont* _Nonnull remapFont(UIFont* origFont) {
     UIFont* newFont = getDefaultFont(origFont);
