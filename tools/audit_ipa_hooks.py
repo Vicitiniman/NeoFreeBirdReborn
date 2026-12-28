@@ -93,6 +93,42 @@ def inventory():
         result['images'].append({'image': image, 'classes': len(names), 'cryptids': cryptids, 'uuid': str(binary.uuid.uuid) if binary.has_uuid else None})
     return result
 
+
+# Encodings of the concrete arm64 types used in the Logos sources. A matching
+# selector alone cannot rule out e.g. a changed integer width or struct return.
+_ARM64_TYPES = {
+    'void': 'v', 'BOOL': 'B', '_Bool': 'B', 'Class': '#', 'id': '@',
+    'NSInteger': 'q', 'long long': 'q', 'NSUInteger': 'Q', 'unsigned long long': 'Q',
+    'int': 'i', 'unsigned int': 'I', 'CGFloat': 'd', 'double': 'd', 'float': 'f',
+    'UIViewContentMode': 'q', 'CGRect': '{CGRect={CGPoint=dd}{CGSize=dd}}',
+    'CGSize': '{CGSize=dd}', 'id __autoreleasing*': '^@',
+}
+
+
+def arm64_encoding(type_name):
+    name = type_name.strip().removeprefix('__unsafe_unretained ')
+    if name in _ARM64_TYPES:
+        return _ARM64_TYPES[name]
+    if '(^' in name:
+        return '^@?' if '__autoreleasing' in name else '@?'
+    if re.fullmatch(r'[A-Z]\w*\s*\*', name):
+        return '@'
+    return None
+
+
+def signature_matches(ret, declaration, encoding):
+    # Stop at the block declarator's closing parenthesis. Its internal
+    # parameters are not arguments to the enclosing ObjC method.
+    arguments = re.findall(r':\s*\(([^)]+)\)', declaration)
+    codes = [arm64_encoding(v) for v in [ret, *arguments]]
+    if None in codes or not encoding:
+        return False
+    # The host encodes byte positions and optional in/out qualifiers.
+    actual = re.sub(r'[0-9]+|[rnNoORV](?=\^)', '', encoding).replace('@?', '@')
+    expected = (codes[0] + '@:' + ''.join(codes[1:])).replace('@?', '@')
+    return actual == expected
+
+
 def hooks(inv):
     output = []
     system = ('UI', 'NS', 'AV', 'WK', 'CA', 'SF', 'PH')
@@ -133,6 +169,8 @@ def hooks(inv):
                 # the removed Activity History segmented-controller hooks.
                 system_method = ((name not in inv['classes'] or inv['classes'][name].get('category_only')) and name.startswith(system)) or sign + sel in inherited_system.get(owner, set())
                 status = 'new' if is_new else 'present' if native else 'system-runtime' if system_method else 'missing-method' if name in inv['classes'] else 'missing-class'
+                if status == 'present' and not signature_matches(ret, args, native['types']):
+                    status = 'incompatible-signature'
                 output.append({'file': path.relative_to(SOURCE).as_posix(), 'class': name, 'selector': sign + sel, 'return': ret, 'args': args.strip(), 'status': status, 'owner': owner, 'native': native})
     return output
 
@@ -212,7 +250,7 @@ def main():
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2), encoding="utf8")
         print(json.dumps({"host": report["host"], "images": len(data["images"]), "hooks": report["counts"], "sidebar_setters": len(swift)}, indent=2))
-        if any(e["status"].startswith("missing") for e in entries): raise SystemExit(1)
+        if any(e["status"].startswith(("missing", "incompatible")) for e in entries): raise SystemExit(1)
         if any(any(image["cryptids"]) for image in data["images"]): raise SystemExit("Encrypted executable")
 
 if __name__ == "__main__":

@@ -56,7 +56,8 @@ public final class BHTGlassNavigationRuntime: NSObject {
 
     @objc(needsUpdateForController:account:generation:)
     public static func needsUpdate(for controller: AnyObject, account: AnyObject?, generation: UInt) -> Bool {
-        guard let cache = caches[ObjectIdentifier(controller)], cache.controller === controller else { return true }
+        guard Thread.isMainThread, let cache = caches[ObjectIdentifier(controller)],
+              cache.controller === controller else { return true }
         if cache.applying { return false }
         guard cache.account === account, cache.generation == generation,
               let ivar = class_getInstanceVariable(type(of: controller), "orderedTabs") else { return true }
@@ -257,10 +258,14 @@ public final class BHTGlassNavigationRuntime: NSObject {
         if cache.generation == generation && cache.lastStorage == currentStorage { return cache.metadata }
         let currentIDs = current.compactMap(rawID)
         guard currentIDs.count == current.count, Set(currentIDs).count == current.count else {
+            cache.generation = generation
+            cache.lastStorage = currentStorage
             diagnostics["state"] = "invalidNativeIdentifiers"
             return []
         }
-        let incoming = zip(current, currentIDs).compactMap { tab, id in id.hasPrefix("nfb.") ? nil : tab }
+        let incoming = zip(current, currentIDs).compactMap { tab, id in
+            id.hasPrefix("nfb.") ? nil : tab
+        }
         // Keep hidden native descriptors so toggles can restore them. Replace
         // cached values when X supplies fresh descriptors for the same ID.
         var originals = currentIDs.contains(where: { $0.hasPrefix("nfb.") })

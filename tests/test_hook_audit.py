@@ -9,6 +9,18 @@ spec.loader.exec_module(audit)
 
 
 class HookAuditTests(unittest.TestCase):
+    def test_arm64_signatures_reject_truncated_values_and_unrelated_objects(self):
+        signature = '@40@0:8Q16@24q32'
+        self.assertTrue(audit.signature_matches('NSString*',
+            'share:(NSUInteger)source user:(NSString*)user status:(long long)post', signature))
+        self.assertFalse(audit.signature_matches('NSString*',
+            'share:(unsigned int)source user:(NSString*)user status:(long long)post', signature))
+        self.assertFalse(audit.signature_matches('id', 'items:(NSUInteger)mode', '@24@0:8q16'))
+        self.assertFalse(audit.signature_matches('id', 'visibleTabBarFrame',
+            '{CGRect={CGPoint=dd}{CGSize=dd}}16@0:8'))
+        self.assertTrue(audit.signature_matches('void', 'finish:(void (^)(id value))completion', 'v24@0:8@?16'))
+        self.assertFalse(audit.signature_matches('void', 'finish:(id)completion', 'v24@0:8q16'))
+
     def test_missing_app_selectors_are_not_inherited_system_methods(self):
         with tempfile.TemporaryDirectory() as directory:
             audit.SOURCE = Path(directory)

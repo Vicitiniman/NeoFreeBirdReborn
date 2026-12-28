@@ -20,6 +20,14 @@ on:
       - ".github/workflows/build.yml"
   workflow_dispatch:
     inputs:
+      runner:
+        description: "macOS build runner"
+        required: false
+        type: choice
+        default: macos-15-intel
+        options:
+          - macos-15-intel
+          - macos-15
       sdk_version:
         description: "iOS SDK Version"
         default: "16.5"
@@ -68,7 +76,7 @@ concurrency:
 jobs:
   build:
     name: Build NeoFreeBird
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     permissions:
       contents: write
     env:

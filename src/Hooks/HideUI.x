@@ -243,7 +243,7 @@ static void BHTUpdateIPadAuxiliaryChrome(UIViewController* owner) {
 
 + (NSArray*)_t1_inlineActionViewClassesForViewModel:(id)arg1
                                             options:(NSUInteger)arg2
-                                        displayType:(NSUInteger)arg3
+                                        displayType:(NSInteger)arg3
                                             account:(id)arg4 {
     NSArray* origClasses = %orig;
     if (![origClasses isKindOfClass:NSArray.class]) {

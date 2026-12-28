@@ -143,6 +143,11 @@ private final class FactoryCapture { let marker = "retained-factory" }
             visiblePages: defaultPages, registry: [],
             settingsFactory: { UIViewController() }, likesFactory: { UIViewController() })
         precondition(writes == beforeDuplicates, "Keep the host array intact during transient duplicate snapshots")
+        duplicates.orderedTabs = [tab("home"), tab("search")]
+        _ = BHTGlassNavigationRuntime.apply(to: duplicates, account: account, generation: 1,
+            visiblePages: defaultPages, registry: [],
+            settingsFactory: { UIViewController() }, likesFactory: { UIViewController() })
+        precondition(writes == beforeDuplicates + 1, "Retry after X provides a fresh, valid set of tabs")
         let renamedHome = Controller([tab("new-home-format"), tab("search"), tab("notifications")])
         _ = BHTGlassNavigationRuntime.apply(to: renamedHome, account: account, generation: 1,
             visiblePages: ["home", "ntab", "guide"], registry: [],

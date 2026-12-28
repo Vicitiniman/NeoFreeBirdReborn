@@ -210,12 +210,12 @@ static NSString* CleanedShareURLString(NSString* urlString) {
 // selectors wrap the instance one and the Swift share kit calls it directly.
 %hook TFNTwitterStatus
 
-- (NSString*)twitterURLForShareWithSParam:(unsigned int)sParam {
+- (NSString*)twitterURLForShareWithSParam:(NSUInteger)sParam {
     NSString* url = %orig;
     return CleanedShareURLString(url);
 }
 
-+ (NSString*)twitterURLForShareWithSParam:(unsigned int)sParam
++ (NSString*)twitterURLForShareWithSParam:(NSUInteger)sParam
                                  username:(NSString*)username
                                  statusID:(long long)statusID {
     NSString* url = %orig;

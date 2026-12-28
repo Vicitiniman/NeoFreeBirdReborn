@@ -100,7 +100,8 @@ def main():
     host = validate_ipa(args.ipa)
     source_digest = digest(args.ipa)
     audit = json.loads(args.audit.read_text(encoding="utf8"))
-    if source_digest != audit["ipa_sha256"] or any(k.startswith("missing") and n for k, n in audit["counts"].items()):
+    if source_digest != audit["ipa_sha256"] or any(
+            key.startswith(("missing", "incompatible")) and count for key, count in audit["counts"].items()):
         raise ValueError("The hook audit must match the source IPA and have no missing targets")
     substrate = lief.MachO.parse(str(args.substrate))
     exported = {symbol.name for symbol in substrate.at(0).symbols if symbol.value or symbol.has_export_info}
