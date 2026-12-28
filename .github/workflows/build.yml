@@ -108,6 +108,11 @@ jobs:
             if brew tap | grep -qx 'aws/tap'; then
               brew untap --force aws/tap
             fi
+            # On Intel images an old linked keg can occupy the OpenSSL 3
+            # command paths while Homebrew installs ldid's dependencies.
+            if [[ "$(readlink "$(brew --prefix)/bin/openssl" || true)" == *"openssl@1.1/"* ]]; then
+              brew unlink openssl@1.1
+            fi
             HOMEBREW_NO_AUTO_UPDATE=1 brew install "${missing_formulas[@]}"
           else
             echo "Required Homebrew formulae are already installed."
