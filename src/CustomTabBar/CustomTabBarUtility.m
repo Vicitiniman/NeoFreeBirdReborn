@@ -19,6 +19,11 @@ NSString* const TabImageKey = @"image";
 NSString* const TabPanelIDKey = @"panelID";
 
 static NSString* const kVisibleKey = @"bh_tabs_visible";
+static NSString* const kSettingsHiddenKey = @"bh_tabs_settings_hidden";
+static NSString* const kSettingsPage = @"nfb_settings";
+// Only the current glass controller's native descriptors are actionable.
+// Keep the legacy union for registry lookups on older versions of X.
+static NSArray<NSDictionary*>* glassTabs;
 static NSString* const kRegistryKey = @"bh_tab_registry";
 
 // Selection list retired when hiding became implicit (not in the visible list =
@@ -95,7 +100,11 @@ static NSString* const kLegacyHiddenKey = @"bh_tabs_hidden";
 }
 
 + (NSArray<NSDictionary*>*)availableTabs {
-    NSMutableArray<NSDictionary*>* tabs = [[self registry] mutableCopy];
+    NSMutableArray<NSDictionary*>* tabs = [glassTabs ?: [self registry] mutableCopy];
+    if (glassTabs) {
+        [tabs addObject:@{TabPageKey: kSettingsPage, TabTitleKey: @"NeoFreeBird Settings",
+                          TabImageKey: @"sf:gearshape"}];
+    }
 
     // Likes is always offered in the editor. Including its page ID in the
     // visible list is now the sole user-facing on/off control.
@@ -118,6 +127,8 @@ static NSString* const kLegacyHiddenKey = @"bh_tabs_hidden";
 }
 
 + (void)recordTabMetadata:(NSArray<NSDictionary*>*)metadata {
+    if (!metadata.count) return;
+    glassTabs = [metadata copy];
     NSMutableArray<NSDictionary*>* registry = [self registry];
     BOOL changed = NO;
     for (NSDictionary* entry in metadata) {
@@ -164,6 +175,18 @@ static NSString* const kLegacyHiddenKey = @"bh_tabs_hidden";
     return pageIDs;
 }
 
++ (NSArray<NSString*>*)editorPageIDs {
+    NSArray* saved = [self visiblePageIDsInOrder];
+    NSMutableArray* order = [saved ?: [self defaultVisiblePageIDs] mutableCopy];
+    if (!saved && [self likesTabEnabled]) [order addObject:@"likes"];
+    // Migrate the previously compulsory gear once. A saved opt-out wins.
+    if (![order containsObject:kSettingsPage] &&
+        ![[NSUserDefaults standardUserDefaults] boolForKey:kSettingsHiddenKey]) {
+        [order insertObject:kSettingsPage atIndex:MIN(4, order.count)];
+    }
+    return order;
+}
+
 + (BOOL)likesTabEnabled {
     NSArray<NSString*>* saved =
         [[NSUserDefaults standardUserDefaults] stringArrayForKey:kVisibleKey];
@@ -181,6 +204,7 @@ static NSString* const kLegacyHiddenKey = @"bh_tabs_hidden";
 + (void)setVisiblePageIDs:(NSArray<NSString*>*)visible {
     NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
     [defaults setObject:visible forKey:kVisibleKey];
+    if (glassTabs) [defaults setBool:![visible containsObject:kSettingsPage] forKey:kSettingsHiddenKey];
     [defaults removeObjectForKey:kLegacyHiddenKey];
     // Keep the deprecated key synchronized for compatibility reports and
     // migrations from builds that still read it.
@@ -193,6 +217,7 @@ static NSString* const kLegacyHiddenKey = @"bh_tabs_hidden";
 + (void)resetSelection {
     NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
     [defaults removeObjectForKey:kVisibleKey];
+    [defaults removeObjectForKey:kSettingsHiddenKey];
     [defaults removeObjectForKey:kLegacyHiddenKey];
     [defaults setBool:NO forKey:@"enable_likes_tab"];
     [defaults synchronize];

@@ -14,7 +14,7 @@ builds require a decrypted X 12.55 IPA that you are legally authorized to use.
 
 ## Compatibility
 
-Beta 78 targets X 12.55 build 55 on arm64. Packaging checks both native
+Beta 79 targets X 12.55 build 55 on arm64. Packaging checks both native
 navigation frameworks against this build. The tweak uses the current settings
 list and keeps the native tab order when it cannot safely insert Settings.
 The [12.55 hook audit](docs/X12_55_HOOK_AUDIT.json) records the static checks.
@@ -42,8 +42,13 @@ preserved where possible.
   contrast checks, exact color entry, and a personal theme library.
 - Theming across supported timelines, tweet details, settings, navigation
   chrome, and the custom Likes experience.
-- Reorderable bottom navigation and sidebar items, including an independent
-  **Likes** destination with normal navigation and swipe-back.
+- In **Edit navigation bar**, tap tiles to show or hide destinations, including
+  **NeoFreeBird Settings** and **My Likes**. Hold and drag a tile or preview
+  icon to reorder it, then tap **Save**. Home stays first. If you hide the
+  gear, open NeoFreeBird from X’s **Settings and privacy**.
+- **Edit sidebar** saves changes automatically. You can hide or move Grok,
+  Money, Calls, Jobs, Articles, and Community Notes when X offers them.
+  Settings and Help stay available.
 - Twitter bird branding for the Home title, compatible iPad rail, classic
   launch animation, display name, and alternate app icon.
 
@@ -63,8 +68,9 @@ preserved where possible.
   keeping Videos available. Enabled by default; applies to newly opened profiles.
 - Full-window photo and video viewing on iPhone and iPad, original-quality
   photos, highest-available MP4 playback, zoom, paging, and swipe-down dismiss.
-- Native-style photo, video, and GIF menus with configurable download and share
-  actions.
+- Hold an open photo, video, or GIF for **Download** and **Share File**.
+  These actions follow your media menu preferences. Enable video downloads
+  for video and GIF actions. Sharing sends a file without saving it to Photos.
 - Coalesced and downsampled image loading to reduce duplicate work and memory
   pressure, especially on iPad.
 

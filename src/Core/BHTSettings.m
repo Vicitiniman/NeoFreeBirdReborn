@@ -909,9 +909,9 @@ static BOOL BHTIsValidKeywordArray(id value, BOOL usernameKeywords) {
 + (NSDictionary*)settingForKey:(NSString*)key {
     NSDictionary* setting = key ? BHTSettingsIndex()[key] : nil;
     if (setting) return setting;
-    // Retain defaults for the two beta.8 keys after moving their user-facing
-    // controls into the navigation editors.
-    if ([key isEqualToString:@"enable_likes_tab"]) {
+    // These navigation editor preferences also participate in profiles.
+    if ([key isEqualToString:@"bh_tabs_settings_hidden"] ||
+        [key isEqualToString:@"enable_likes_tab"]) {
         return @{@"key": key, @"default": @NO};
     }
     if ([key isEqualToString:@"likes_media_waterfall"]) {
@@ -969,6 +969,7 @@ static BOOL BHTIsValidKeywordArray(id value, BOOL usernameKeywords) {
         }
         [allowList addObjectsFromArray:@[
             @"hide_grok_sidebar",
+            @"bh_tabs_settings_hidden",
             @"enable_likes_tab",
             @"likes_media_waterfall",
             @"bh_color_theme_selectedColor"

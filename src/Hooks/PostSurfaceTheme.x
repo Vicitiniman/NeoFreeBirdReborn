@@ -1,9 +1,22 @@
 #import "HookHelpers.h"
 #import "ThemeColor/BHTPostSurfaceTheme.h"
 
+@class THFHomeTimelineItemsViewController;
 @interface T1QuotedStandardStatusView : UIView @end
 @interface _TtC11TwitterDash21DashHostingController : UIViewController @end
 @interface _TtC10TFNUISwift25LegacySegmentedTabBarView : UIView @end
+
+%hook T1StatusCell
+- (void)setBackgroundColor:(UIColor*)color {
+    %orig(BHTThemedSurfaceBackground((UIView*)self, color, YES));
+}
+%end
+
+%hook T1StandardStatusView
+- (void)setBackgroundColor:(UIColor*)color {
+    %orig(BHTThemedSurfaceBackground((UIView*)self, color, YES));
+}
+%end
 
 %hook T1QuotedStandardStatusView
 - (void)setBackgroundColor:(UIColor*)color {
@@ -57,8 +70,12 @@
 
 %hook _TtC10TFNUISwift25LegacySegmentedTabBarView
 - (void)setBackgroundColor:(UIColor*)color {
-    // Only the instance registered by the profile owner receives a fill.
+    // Only instances registered by the Home or profile owner receive a fill.
     %orig(BHTThemedSurfaceBackground((UIView*)self, color, NO));
+}
+- (void)didMoveToWindow {
+    %orig;
+    BHTApplyHomeTabStripTheme((UIView*)self);
 }
 %end
 
@@ -119,9 +136,29 @@
 }
 %end
 
+%hook THFHomeTimelineItemsViewController
+- (void)viewWillAppear:(BOOL)animated {
+    %orig;
+    BHTApplyTimelineTheme((UIViewController*)self);
+}
+%end
+
+%hook T1AppSplitViewController
+- (void)viewWillAppear:(BOOL)animated {
+    %orig;
+    BHTApplyAppContainerTheme((UIViewController*)self);
+}
+%end
+
 %hook _TtC11TwitterDash21DashHostingController
 - (void)viewWillAppear:(BOOL)animated {
     %orig;
     BHTApplyAppContainerTheme((UIViewController*)self);
+}
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    // The panel's hosting view begins below the top safe area on 12.55.
+    UIView* backing = ((UIViewController*)self).view.superview;
+    if (backing.class == UIView.class) BHTApplySurfaceBackdropTheme(backing);
 }
 %end

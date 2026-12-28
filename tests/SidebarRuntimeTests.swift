@@ -102,6 +102,26 @@ struct SidebarRuntimeTests {
         defaults.set(["grok_bot"], forKey: key)
         _ = BHTSidebarRuntime.applyResult(forDashContentController: controller)
         precondition(source.primaryItems.map(\.title) == ["Try Grok Bot"])
+        let drawer = Source()
+        drawer.primaryItems = [
+            Row(title: "Profile", iconName: "account_stroke", revision: 1),
+            Row(title: "Lists", iconName: "lists_stroke", revision: 1),
+            Row(title: "Grok", iconName: "grok_icon_blackhole_stroke", revision: 1),
+            Row(title: "Money", iconName: "cash_stroke", revision: 1),
+            Row(title: "Calls", iconName: "phone_stroke", revision: 1),
+            Row(title: "Jobs", iconName: "briefcase_stroke", revision: 1),
+            Row(title: "Articles", iconName: "", revision: 1),
+            Row(title: "Community Notes", iconName: "birdwatch_flag_stroke", revision: 1),
+            Row(title: "Settings and privacy", iconName: "settings_stroke", revision: 1)
+        ]
+        defaults.set(true, forKey: "hide_grok_sidebar")
+        defaults.set(["profile", "lists"], forKey: key)
+        BHTSidebarRuntime.apply(to: drawer)
+        precondition(drawer.primaryItems.map(\.title) == ["Profile", "Lists", "Settings and privacy"])
+        defaults.set(false, forKey: "hide_grok_sidebar")
+        defaults.set(["calls", "grok", "community_notes", "lists"], forKey: key)
+        BHTSidebarRuntime.apply(to: drawer)
+        precondition(drawer.primaryItems.map(\.title) == ["Calls", "Grok", "Community Notes", "Lists", "Settings and privacy"])
         let subscriptionSource = Source()
         let subscriptions = Row(title: "Abonnements", iconName: "subscriptions_stroke", revision: 1)
         let premium = Row(title: "Premium", iconName: "verified_stroke", revision: 1)

@@ -773,15 +773,26 @@ static NSString* BHTThemeRoleForXDSNamedColor(
             @"foregroundTertiary": BHTThemeColorSecondaryTextKey,
             @"foregroundTertiarySolid":
                 BHTThemeColorSecondaryTextKey,
+            @"foregroundBrand": BHTThemeColorAccentKey,
+            @"borderActive": BHTThemeColorAccentKey,
+            @"borderElevated": BHTThemeColorSeparatorKey,
             @"borderNormal": BHTThemeColorSeparatorKey
         };
     });
     NSString* role = roles[colorName];
     if (!role) return nil;
 
-    if ([bundle.bundleIdentifier
-            isEqualToString:@"xcolorengine.XColorEngine.resources"]) {
+    if ([bundle.bundleIdentifier isEqualToString:@"xappearance.XColorEngine.resources"] ||
+        [bundle.bundleIdentifier isEqualToString:@"xcolorengine.XColorEngine.resources"]) {
         return role;
+    }
+
+    // X 12.55 moved the catalog into XServiceLibraries. Signing tools may
+    // rewrite its identifier. Only match the exact in-app package in that case.
+    if ([bundle.bundleURL.lastPathComponent isEqualToString:@"XAppearance_XColorEngine.bundle"]) {
+        NSURL* expected = [NSBundle.mainBundle.bundleURL URLByAppendingPathComponent:
+            @"Frameworks/XServiceLibraries.framework/XAppearance_XColorEngine.bundle" isDirectory:YES];
+        if ([bundle.bundleURL.standardizedURL.path isEqualToString:expected.standardizedURL.path]) return role;
     }
 
     // Keep a narrowly scoped fallback for damaged/repacked resource bundles

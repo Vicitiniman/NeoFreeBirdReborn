@@ -141,6 +141,10 @@ static BOOL AccountIsGenuinelyPremium(void) { return NO; }
                         str(ROOT / "src/Login/BHTWebSessionVault.m"),
                         str(ROOT / "src/Core/BHTBundle.m"), "-o", str(binary)], check=True)
         subprocess.run([str(binary)], check=True)
+        viewer = binary.with_name("immersive-selection-tests")
+        subprocess.run(["swiftc", str(ROOT / "src/MediaActions/BHTImmersiveSelection.swift"),
+                        str(ROOT / "tests/ImmersiveSelectionTests.swift"), "-o", str(viewer)], check=True)
+        subprocess.run([str(viewer)], check=True)
 
 
 if __name__ == "__main__":

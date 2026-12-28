@@ -139,9 +139,7 @@ void BHTUpdateGlassNavigation(UIViewController* owner) {
     id account = BHTNavigationAccount(owner);
     NSUInteger generation = [BHTSettings preferenceGeneration];
     if (![BHTGlassNavigationRuntime needsUpdateForController:controller account:account generation:generation]) return;
-    NSArray* saved = [CustomTabBarUtility visiblePageIDsInOrder];
-    NSMutableArray* pages = [saved ?: [CustomTabBarUtility defaultVisiblePageIDs] mutableCopy];
-    if (!saved && [CustomTabBarUtility likesTabEnabled] && ![pages containsObject:@"likes"]) [pages addObject:@"likes"];
+    NSArray* pages = [CustomTabBarUtility editorPageIDs];
     NSArray* metadata = [BHTGlassNavigationRuntime applyToController:controller
         account:account generation:generation visiblePages:pages
         registry:[CustomTabBarUtility availableTabs]

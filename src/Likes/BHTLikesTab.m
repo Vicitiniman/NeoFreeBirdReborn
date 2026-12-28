@@ -1618,7 +1618,7 @@ BHTLikedMediaContextConfiguration(
 }
 
 @interface BHTMediaPageController
-    : UIViewController <UIScrollViewDelegate,
+    : UIViewController <UIScrollViewDelegate, UIGestureRecognizerDelegate,
                         UIContextMenuInteractionDelegate>
 - (instancetype)initWithItem:(BHTLikedMediaItem*)item index:(NSUInteger)index;
 @property(nonatomic, strong) BHTLikedMediaItem* item;
@@ -1732,9 +1732,30 @@ BHTLikedMediaContextConfiguration(
     if (!self.item.videoURL) return;
     AVPlayerViewController* player = [AVPlayerViewController new];
     player.player = [AVPlayer playerWithURL:self.item.videoURL];
+    // The player is presented above the page's existing photo context menu.
+    UILongPressGestureRecognizer* hold = [[UILongPressGestureRecognizer alloc]
+        initWithTarget:self action:@selector(playingMediaHeld:)];
+    hold.minimumPressDuration = 0.35;
+    hold.delegate = self;
+    [player.view addGestureRecognizer:hold];
     [self presentViewController:player
                        animated:YES
                      completion:^{ [player.player play]; }];
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer*)gesture shouldReceiveTouch:(UITouch*)touch {
+    for (UIView* view = touch.view; view && view != gesture.view; view = view.superview) {
+        if ([view isKindOfClass:UIControl.class]) return NO;
+    }
+    return self.item.mediaEntity && [BHTSettings boolForKey:@"download_videos"];
+}
+
+- (void)playingMediaHeld:(UILongPressGestureRecognizer*)gesture {
+    UIViewController* player = self.presentedViewController;
+    if (gesture.state != UIGestureRecognizerStateBegan || !gesture.view.window ||
+        ![player isKindOfClass:AVPlayerViewController.class] || player.view != gesture.view ||
+        player.isBeingDismissed) return;
+    BHTPresentLikedMediaActionSheet(player, self.item, gesture.view);
 }
 
 - (void)mediaLongPressed:(UILongPressGestureRecognizer*)gesture {

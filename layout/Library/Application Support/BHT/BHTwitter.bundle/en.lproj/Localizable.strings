@@ -189,8 +189,8 @@
 
 "HIDE_GROK_SIDEBAR_TITLE" = "Hide Grok in sidebar";
 "HIDE_GROK_SIDEBAR_DETAIL" = "Remove the Grok destination from X's side menu.";
-"NAV_HIDE_GROK_BOT_TITLE" = "Hide Try Grok Bot";
-"NAV_HIDE_GROK_BOT_DETAIL" = "Hide the promotion in the sidebar. Saves automatically; close and reopen the app to apply.";
+"NAV_HIDE_GROK_BOT_TITLE" = "Hide Grok in sidebar";
+"NAV_HIDE_GROK_BOT_DETAIL" = "This also updates the Grok tile in Edit sidebar. Changes save automatically.";
 "PROFILE_MEDIA_WATERFALL_TITLE" = "Profile media waterfall";
 "PROFILE_MEDIA_WATERFALL_DETAIL" = "Browse profile photos and videos at their natural proportions. Pinch to change columns; tap to open full screen. Applies when you reopen a profile.";
 "PROFILE_MEDIA_DEFAULT_PHOTOS_TITLE" = "Default to Photos";
@@ -533,7 +533,7 @@
 
 /*Tab bar*/
 "CUSTOM_TAB_BAR_SETTINGS_NAVIGATION_TITLE" = "Custom navigation";
-"CUSTOM_TAB_BAR_GRID_DETAIL" = "Tap a destination to add or remove it. Drag the bar below to reorder.";
+"CUSTOM_TAB_BAR_GRID_DETAIL" = "Tap a destination to add or remove it. Hold and drag a tile or preview icon to reorder. Home stays first.";
 "CUSTOM_TAB_BAR_RESET_MESSAGE" = "Are you sure you'd like to restore the navigation bar to its default state?";
 
 /* Restore tab labels */
@@ -647,6 +647,12 @@
 "SIDEBAR_COMMUNITIES_TITLE" = "Communities";
 "SIDEBAR_NEWS_TITLE" = "News";
 "SIDEBAR_LISTS_TITLE" = "Lists";
+"SIDEBAR_GROK_TITLE" = "Grok";
+"SIDEBAR_MONEY_TITLE" = "Money";
+"SIDEBAR_CALLS_TITLE" = "Calls";
+"SIDEBAR_JOBS_TITLE" = "Jobs";
+"SIDEBAR_ARTICLES_TITLE" = "Articles";
+"SIDEBAR_COMMUNITY_NOTES_TITLE" = "Community Notes";
 "SIDEBAR_CHAT_TITLE" = "Chat";
 "SIDEBAR_NOTIFICATIONS_TITLE" = "Notifications";
 "SIDEBAR_SPACES_TITLE" = "Spaces";

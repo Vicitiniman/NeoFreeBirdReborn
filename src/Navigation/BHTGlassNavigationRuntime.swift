@@ -108,7 +108,7 @@ public final class BHTGlassNavigationRuntime: NSObject {
                        "profile": "profile", "lists": "lists", "premium": "premium"]
         if let page = aliases[key] { return page }
         for entry in registry {
-            guard let page = entry["page"] as? String, page != "likes" else { continue }
+            guard let page = entry["page"] as? String, page != "likes", page != "nfb_settings" else { continue }
             if key == page.lowercased() { return page }
             if let number = entry["panelID"] as? NSNumber {
                 let panel = number.stringValue
@@ -268,7 +268,8 @@ public final class BHTGlassNavigationRuntime: NSObject {
         }
         // Keep hidden native descriptors so toggles can restore them. Replace
         // cached values when X supplies fresh descriptors for the same ID.
-        var originals = currentIDs.contains(where: { $0.hasPrefix("nfb.") })
+        let ourLayout = currentStorage == cache.lastStorage || currentIDs.contains(where: { $0.hasPrefix("nfb.") })
+        var originals = ourLayout
             ? cache.originals as? [Element] ?? [] : []
         for tab in incoming {
             if let index = originals.firstIndex(where: { rawID($0) == rawID(tab) }) { originals[index] = tab }
@@ -290,33 +291,28 @@ public final class BHTGlassNavigationRuntime: NSObject {
             if let panel = registry.first(where: { $0["page"] as? String == page })?["panelID"] { entry["panelID"] = panel }
             metadata.append(entry)
         }
-        var ordered: [Element] = []
-        var placed = Set<String>()
-        for page in ["home"] + visiblePages where placed.insert(page).inserted {
-            if let tab = byPage[page] { ordered.append(tab) }
-        }
-        ordered.append(contentsOf: unknown)
         let homeRecognized = byPage["home"] != nil
-        if ordered.isEmpty || !homeRecognized { ordered = originals }
-        let settingsID = "nfb.settings." + cache.accountToken
-        let likesID = "nfb.likes." + cache.accountToken
-        let settingsImage = UIImage(systemName: "gearshape")
-        let likesImage = UIImage(systemName: "heart")
-        let selectedLikesImage = UIImage(systemName: "heart.fill")
-        var settingsTab: Element?
-        var likesTab: Element?
-        if let settingsImage, let likesImage, let selectedLikesImage {
+        let wantsSettings = visiblePages.contains("nfb_settings")
+        let wantsLikes = visiblePages.contains("likes")
+        if wantsSettings, let icon = UIImage(systemName: "gearshape") {
             for template in originals {
-                if settingsTab == nil { settingsTab = clone(template, id: settingsID, title: "NeoFreeBird", image: settingsImage,
-                                                            selectedImage: settingsImage, factory: settingsFactory) }
-                if likesTab == nil && visiblePages.contains("likes") {
-                    likesTab = clone(template, id: likesID, title: "Likes", image: likesImage,
-                                     selectedImage: selectedLikesImage, factory: likesFactory)
+                if let tab = clone(template, id: "nfb.settings." + cache.accountToken, title: "NeoFreeBird",
+                                   image: icon, selectedImage: icon, factory: settingsFactory) {
+                    byPage["nfb_settings"] = tab
+                    break
                 }
-                if settingsTab != nil && (!visiblePages.contains("likes") || likesTab != nil) { break }
             }
         }
-        guard let settingsTab else {
+        if wantsLikes, let icon = UIImage(systemName: "heart"), let selected = UIImage(systemName: "heart.fill") {
+            for template in originals {
+                if let tab = clone(template, id: "nfb.likes." + cache.accountToken, title: "My Likes",
+                                   image: icon, selectedImage: selected, factory: likesFactory) {
+                    byPage["likes"] = tab
+                    break
+                }
+            }
+        }
+        if (wantsSettings && byPage["nfb_settings"] == nil) || (wantsLikes && byPage["likes"] == nil) {
             // Retain all native destinations if every template carries a
             // host-owned action. Remember this input so layout stays idle.
             cache.generation = generation
@@ -326,13 +322,19 @@ public final class BHTGlassNavigationRuntime: NSObject {
                            "likesDestinationInstalled": false]
             return metadata
         }
-        if let likesTab {
-            let rank = homeRecognized ? visiblePages.firstIndex(of: "likes") ?? ordered.count : ordered.count
-            ordered.insert(likesTab, at: min(rank, ordered.count))
+        var ordered: [Element] = []
+        var placed = Set<String>()
+        if homeRecognized {
+            for page in ["home"] + visiblePages where placed.insert(page).inserted {
+                if let tab = byPage[page] { ordered.append(tab) }
+            }
+            ordered.append(contentsOf: unknown)
+        } else {
+            ordered = originals
+            for page in visiblePages where (page == "likes" || page == "nfb_settings") && placed.insert(page).inserted {
+                if let tab = byPage[page] { ordered.append(tab) }
+            }
         }
-        // Both compact phones and the iPad rail have room for at least five
-        // items in this host. Keep settings among those first five.
-        ordered.insert(settingsTab, at: min(4, ordered.count))
         let wantedIDs = ordered.compactMap(rawID)
         guard wantedIDs.count == ordered.count, Set(wantedIDs).count == wantedIDs.count else {
             diagnostics["state"] = "invalidReplacementIdentifiers"
@@ -340,7 +342,9 @@ public final class BHTGlassNavigationRuntime: NSObject {
         }
         let nativeSelected = field(controller, "selectedIdentifier").flatMap { field($0, "rawValue") as? String }
         let selected = nativeSelected.flatMap { wantedIDs.contains($0) ? $0 : nil } ?? wantedIDs[0]
-        var applied = currentIDs == wantedIDs && cache.generation == generation
+        // Theme and sidebar changes also advance the preference generation.
+        // Avoid replacing the whole bar when the order and selection still fit.
+        var applied = currentIDs == wantedIDs && nativeSelected == selected
         let replacing = !applied
         if !applied { applied = replace(ordered, selecting: selected, on: controller) }
         guard applied else { diagnostics["state"] = "nativeReplaceUnavailable"; return cache.metadata }
@@ -350,9 +354,9 @@ public final class BHTGlassNavigationRuntime: NSObject {
         diagnostics = ["state": "installed",
                        "nativePages": originals.compactMap { rawID($0).flatMap { canonicalPage($0, registry: registry) } },
                        "visiblePages": wantedIDs.compactMap { canonicalPage($0, registry: registry) },
-                       "unrecognizedNativeCount": unknown.count, "settingsDestinationInstalled": true,
+                       "unrecognizedNativeCount": unknown.count, "settingsDestinationInstalled": wantsSettings,
                        "nativeHomeRecognized": homeRecognized, "customOrderApplied": homeRecognized,
-                       "likesDestinationInstalled": likesTab != nil, "concreteDescriptorType": String(reflecting: Element.self)]
+                       "likesDestinationInstalled": wantsLikes, "concreteDescriptorType": String(reflecting: Element.self)]
         return metadata
     }
 

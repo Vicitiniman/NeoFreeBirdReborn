@@ -5,6 +5,7 @@
 #import <stdatomic.h>
 
 #import "Core/BHTBundle.h"
+#import "Core/BHTSettings.h"
 #import "CustomTabBar/CustomTabBarUtility.h"
 
 #if defined(__arm64__)
@@ -140,6 +141,36 @@ void BHTRecordSidebarAddAccountRefreshRequested(void) {
             TabImageKey: @"sf:list.bullet"
         },
         @{
+            TabPageKey: @"grok",
+            TabTitleKey: [bundle localizedStringForKey:@"SIDEBAR_GROK_TITLE"],
+            TabImageKey: @"sf:sparkles"
+        },
+        @{
+            TabPageKey: @"money",
+            TabTitleKey: [bundle localizedStringForKey:@"SIDEBAR_MONEY_TITLE"],
+            TabImageKey: @"sf:dollarsign.circle"
+        },
+        @{
+            TabPageKey: @"calls",
+            TabTitleKey: [bundle localizedStringForKey:@"SIDEBAR_CALLS_TITLE"],
+            TabImageKey: @"sf:phone"
+        },
+        @{
+            TabPageKey: @"jobs",
+            TabTitleKey: [bundle localizedStringForKey:@"SIDEBAR_JOBS_TITLE"],
+            TabImageKey: @"sf:briefcase"
+        },
+        @{
+            TabPageKey: @"articles",
+            TabTitleKey: [bundle localizedStringForKey:@"SIDEBAR_ARTICLES_TITLE"],
+            TabImageKey: @"sf:doc.text"
+        },
+        @{
+            TabPageKey: @"community_notes",
+            TabTitleKey: [bundle localizedStringForKey:@"SIDEBAR_COMMUNITY_NOTES_TITLE"],
+            TabImageKey: @"sf:person.3.sequence"
+        },
+        @{
             TabPageKey: BHTSidebarChatItemID,
             TabTitleKey:
                 [bundle localizedStringForKey:@"SIDEBAR_CHAT_TITLE"],
@@ -186,6 +217,9 @@ void BHTRecordSidebarAddAccountRefreshRequested(void) {
             [sanitized addObject:itemID];
         }
     }
+    // The older navigation switch and the Grok tile share one visibility value.
+    if ([BHTSettings boolForKey:@"hide_grok_sidebar"]) [sanitized removeObject:@"grok"];
+    else if (![sanitized containsObject:@"grok"]) [sanitized addObject:@"grok"];
     return [sanitized copy];
 }
 
@@ -199,9 +233,11 @@ void BHTRecordSidebarAddAccountRefreshRequested(void) {
             [sanitized addObject:itemID];
         }
     }
+    [[NSUserDefaults standardUserDefaults] setBool:![sanitized containsObject:@"grok"]
+                                              forKey:@"hide_grok_sidebar"];
     [[NSUserDefaults standardUserDefaults] setObject:sanitized
                                               forKey:kBHTSidebarVisibleItemsKey];
-    [[NSUserDefaults standardUserDefaults] synchronize];
+    [BHTSettings notePreferencesChanged];
     [[NSNotificationCenter defaultCenter]
         postNotificationName:BHTSidebarNavigationSettingsDidChangeNotification
                       object:nil];
@@ -209,9 +245,10 @@ void BHTRecordSidebarAddAccountRefreshRequested(void) {
 }
 
 + (void)resetSelection {
+    [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"hide_grok_sidebar"];
     [[NSUserDefaults standardUserDefaults]
         removeObjectForKey:kBHTSidebarVisibleItemsKey];
-    [[NSUserDefaults standardUserDefaults] synchronize];
+    [BHTSettings notePreferencesChanged];
     [[NSNotificationCenter defaultCenter]
         postNotificationName:BHTSidebarNavigationSettingsDidChangeNotification
                       object:nil];

@@ -7,8 +7,8 @@
   },
   "ipa_sha256": "969eb2b5b0b11e09efa477f93cdf610a54c4ca4527937a00c82da21b994493a9",
   "counts": {
-    "present": 281,
-    "system-runtime": 54,
+    "present": 287,
+    "system-runtime": 55,
     "new": 9,
     "guarded-runtime-alternative": 2,
     "guarded-legacy-alias": 5
@@ -71,6 +71,86 @@
       "class": "T1TwitterSwift.SettingsChromeViewController",
       "selector": "-viewDidLoad",
       "types": "v16@0:8"
+    },
+    {
+      "class": "_TtC14T1TwitterSwift17ImmersiveCardView",
+      "selector": "-didMoveToWindow",
+      "types": "v16@0:8"
+    },
+    {
+      "class": "T1StatusCell",
+      "selector": "-setBackgroundColor:",
+      "types": "v24@0:8@16"
+    },
+    {
+      "class": "_TtC10TFNUISwift25LegacySegmentedTabBarView",
+      "selector": "-didMoveToWindow",
+      "types": "v16@0:8"
+    },
+    {
+      "class": "THFHomeTimelineItemsViewController",
+      "selector": "-viewWillAppear:",
+      "types": "v20@0:8B16"
+    },
+    {
+      "class": "T1AppSplitViewController",
+      "selector": "-viewWillAppear:",
+      "types": "v20@0:8B16"
+    },
+    {
+      "class": "_TtC11TwitterDash21DashHostingController",
+      "selector": "-viewWillAppear:",
+      "types": "v20@0:8B16"
+    },
+    {
+      "class": "_TtC11TwitterDash21DashHostingController",
+      "selector": "-viewDidAppear:",
+      "types": "v20@0:8B16"
+    },
+    {
+      "class": "T1ImmersiveViewController",
+      "selector": "-getCurrentCardView",
+      "types": "@16@0:8"
+    },
+    {
+      "class": "T1ImmersiveViewController",
+      "selector": "-currentMediaIndexForTransition",
+      "types": "q16@0:8"
+    },
+    {
+      "class": "T1TwitterSwift.ImmersiveCardView",
+      "selector": "-status",
+      "types": "@16@0:8"
+    },
+    {
+      "class": "T1TwitterSwift.ImmersiveCardView",
+      "selector": "-playerSessionProducer",
+      "types": "@16@0:8"
+    },
+    {
+      "class": "TFNTwitterStatus",
+      "selector": "-representedMediaEntities",
+      "types": "@16@0:8"
+    },
+    {
+      "class": "TFNMenuSheetViewController",
+      "selector": "-initWithActionItems:",
+      "types": "@24@0:8@16"
+    },
+    {
+      "class": "TFNActionItem",
+      "selector": "+actionItemWithTitle:imageName:action:",
+      "types": "@40@0:8@16@24@?32"
+    },
+    {
+      "class": "TFNMenuSheetViewController",
+      "selector": "-initWithTitle:actionItems:",
+      "types": "@32@0:8@16@24"
+    },
+    {
+      "class": "TFNMenuSheetViewController",
+      "selector": "-tfnPresentedCustomPresentFromViewController:animated:completion:",
+      "types": "v36@0:8@16B24@?28"
     }
   ]
 }

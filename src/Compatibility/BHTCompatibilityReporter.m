@@ -1551,6 +1551,13 @@ static NSArray* BHTRuntimeProbes(void) {
         BHTProbe(@"mediaActions", @"UIViewController", @"t1_mediaActivityViewActionItemsForStatus:account:image:mediaInfo:shortTitles:", NO),
         BHTProbe(@"mediaActions", @"UIViewController", @"_t1_actionItemsForStatus:account:shareableEntity:entityURL:source:options:scribeComponent:doneBlock:", NO),
         BHTProbe(@"mediaActions", @"TFNPreviewConfiguration", @"configurationWithPreviewViewControllerBlock:actionItems:sourceView:sourceRect:", YES),
+        BHTProbe(@"mediaActions", @"T1ImmersiveViewController", @"getCurrentCardView", NO),
+        BHTProbe(@"mediaActions", @"T1ImmersiveViewController", @"currentMediaIndexForTransition", NO),
+        BHTProbe(@"mediaActions", @"T1TwitterSwift.ImmersiveCardView", @"status", NO),
+        BHTProbe(@"mediaActions", @"T1TwitterSwift.ImmersiveCardView", @"playerSessionProducer", NO),
+        BHTProbe(@"mediaActions", @"TFNTwitterStatus", @"representedMediaEntities", NO),
+        BHTProbe(@"mediaActions", @"TFNMenuSheetViewController", @"initWithActionItems:", NO),
+        BHTProbe(@"mediaActions", @"TFNActionItem", @"actionItemWithTitle:imageName:action:", YES),
         BHTProbe(@"mediaActions", @"TFNMenuSheetViewController", @"initWithTitle:actionItems:", NO),
         BHTProbe(@"mediaActions", @"TFNMenuSheetViewController", @"tfnPresentedCustomPresentFromViewController:animated:completion:", NO),
 

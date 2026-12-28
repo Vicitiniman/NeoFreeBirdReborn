@@ -41,7 +41,7 @@ private final class FactoryCapture { let marker = "retained-factory" }
         let native = [tab("home"), tab("search"), tab("grok"), tab("notifications"), tab("messages"), tab("future-native")]
         let controller = Controller(native)
         let account = NSObject()
-        let defaultPages = ["home", "guide", "ntab", "messages"]
+        let defaultPages = ["home", "guide", "ntab", "messages", "nfb_settings"]
         var generation: UInt = 1
         var writes = 0
         var settingsCreations = 0
@@ -78,7 +78,7 @@ private final class FactoryCapture { let marker = "retained-factory" }
 
         generation += 1
         controller.selectedIdentifier = Identifier(rawValue: "notifications")
-        apply(["home", "ntab", "likes", "guide", "messages"])
+        apply(["home", "ntab", "likes", "guide", "nfb_settings", "messages"])
         precondition(pageIDs() == ["home", "ntab", "likes", "guide", "nfb_settings", "messages", "future-native"])
         precondition(controller.selectedIdentifier.rawValue == "notifications", "Retain an existing selected destination")
         precondition(controller.orderedTabs[2].makeRootViewController().marker == "likes")
@@ -93,6 +93,21 @@ private final class FactoryCapture { let marker = "retained-factory" }
         controller.selectedIdentifier = Identifier(rawValue: "grok")
         apply(["home", "guide"])
         precondition(controller.selectedIdentifier.rawValue == "home", "Removing the selected tab lands on Home")
+
+        precondition(pageIDs() == ["home", "guide", "future-native"])
+        let writesAfterHiding = writes
+        generation += 1
+        apply(["home", "guide"])
+        precondition(writes == writesAfterHiding, "Unrelated preferences must leave a settled native bar alone")
+        generation += 1
+        apply(["nfb_settings", "messages", "likes", "guide", "nfb_settings"])
+        precondition(pageIDs() == ["home", "nfb_settings", "messages", "likes", "guide", "future-native"])
+        precondition(ids()[1] == settingsID)
+        generation += 1
+        controller.selectedIdentifier = Identifier(rawValue: settingsID)
+        apply(["home", "guide", "likes"])
+        precondition(pageIDs() == ["home", "guide", "likes", "future-native"])
+        precondition(controller.selectedIdentifier.rawValue == "home")
 
         let secondAccount = NSObject()
         controller.orderedTabs = [tab("home", "-new"), tab("search", "-new"), tab("notifications", "-new")]

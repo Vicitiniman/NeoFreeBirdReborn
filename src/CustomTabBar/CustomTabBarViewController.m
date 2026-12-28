@@ -11,6 +11,7 @@
 
 #import "CustomTabBarViewController.h"
 #import <objc/runtime.h>
+#import "CustomTabBar/BHTCollectionReorder.h"
 #import "Core/BHTBundle.h"
 #import "Core/BHTSettings.h"
 #import "Sidebar/BHTSidebarNavigationUtility.h"
@@ -215,11 +216,7 @@ static void BHTPulseCustomTabBarSearchTarget(UIView* target) {
                withReuseIdentifier:kGridFooterID];
     [self.view addSubview:self.gridView];
 
-    UILongPressGestureRecognizer* longPress =
-        [[UILongPressGestureRecognizer alloc]
-            initWithTarget:self
-                    action:@selector(handleGridReorderGesture:)];
-    [self.gridView addGestureRecognizer:longPress];
+    BHTEnableCollectionReordering(self.gridView);
 }
 
 - (void)setupPreviewRow {
@@ -240,11 +237,7 @@ static void BHTPulseCustomTabBarSearchTarget(UIView* target) {
          forCellWithReuseIdentifier:[CustomTabBarPreviewCell reuseIdentifier]];
     [self.view addSubview:self.previewView];
 
-    UILongPressGestureRecognizer* longPress =
-        [[UILongPressGestureRecognizer alloc]
-            initWithTarget:self
-                    action:@selector(handleReorderGesture:)];
-    [self.previewView addGestureRecognizer:longPress];
+    BHTEnableCollectionReordering(self.previewView);
 
     // Hairline separator above the preview row.
     self.separator = [UIView new];
@@ -291,20 +284,16 @@ static void BHTPulseCustomTabBarSearchTarget(UIView* target) {
         NSNumber* panelID = entry[TabPanelIDKey];
         NSString* pageID = entry[TabPageKey];
         BOOL isLikes = [pageID isEqualToString:BHTLikesPageID()];
-        if (!isLikes && panelID &&
+        // A live glass descriptor is authoritative even if a retired panel
+        // number from the old registry happens to match it.
+        if (!isLikes && panelID && ![entry[TabImageKey] hasPrefix:@"sf:"] &&
             !panelIsGenuinelyAvailable(panelID.longLongValue)) {
             continue;
         }
         [self.allPages addObject:pageID];
     }
 
-    NSArray<NSString*>* saved = [CustomTabBarUtility visiblePageIDsInOrder];
-    NSMutableArray<NSString*>* source =
-        [saved ?: [CustomTabBarUtility defaultVisiblePageIDs] mutableCopy];
-    if (!saved && [CustomTabBarUtility likesTabEnabled] &&
-        ![source containsObject:BHTLikesPageID()]) {
-        [source addObject:BHTLikesPageID()];
-    }
+    NSArray<NSString*>* source = [CustomTabBarUtility editorPageIDs];
 
     self.selectedPages = [NSMutableArray array];
     for (NSString* page in source) {
@@ -362,6 +351,7 @@ static void BHTPulseCustomTabBarSearchTarget(UIView* target) {
 - (void)grokSidebarChanged:(UISwitch*)sender {
     [[NSUserDefaults standardUserDefaults] setBool:sender.on
                                            forKey:@"hide_grok_sidebar"];
+    [BHTSettings notePreferencesChanged];
     [[NSNotificationCenter defaultCenter]
         postNotificationName:BHTSidebarNavigationSettingsDidChangeNotification
                       object:nil];
@@ -369,12 +359,19 @@ static void BHTPulseCustomTabBarSearchTarget(UIView* target) {
 }
 
 - (void)saveButtonTapped {
-    [self persistChanges];
-
-    // Apply the new layout live by asking the app to recompute its visible tabs;
-    // this re-runs the tab-entry hook with the freshly saved order.
-    [self applyLiveLayout];
-    [self.navigationController popViewControllerAnimated:YES];
+    self.navigationItem.rightBarButtonItem.enabled = NO;
+    // The editor may be inside the Settings tab being removed. Delay the
+    // preference generation change too, since the host reads it on layout.
+    UINavigationController* navigation = self.navigationController;
+    [navigation popViewControllerAnimated:YES];
+    if (![navigation.transitionCoordinator animateAlongsideTransition:nil
+        completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
+            [self persistChanges];
+            [self applyLiveLayout];
+        }]) {
+        [self persistChanges];
+        [self applyLiveLayout];
+    }
 }
 
 static UIViewController* findViewControllerOfClass(UIViewController* vc,
@@ -448,6 +445,8 @@ static UIViewController* findViewControllerOfClass(UIViewController* vc,
                                          removeObjectForKey:@"hide_grok_sidebar"];
                                      [self loadData];
                                      [self recomputeChanges];
+                                     [BHTSidebarNavigationUtility refreshRegisteredDashContentControllers];
+                                     [self applyLiveLayout];
                                  }]];
     [alert
         addAction:[UIAlertAction actionWithTitle:[[BHTBundle sharedBundle]
@@ -456,63 +455,6 @@ static UIViewController* findViewControllerOfClass(UIViewController* vc,
                                            style:UIAlertActionStyleCancel
                                          handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
-}
-
-#pragma mark - Reordering
-
-- (void)handleGridReorderGesture:(UILongPressGestureRecognizer*)gesture {
-    CGPoint location = [gesture locationInView:self.gridView];
-
-    switch (gesture.state) {
-        case UIGestureRecognizerStateBegan: {
-            NSIndexPath* indexPath =
-                [self.gridView indexPathForItemAtPoint:location];
-            if (!indexPath ||
-                [self.allPages[indexPath.item]
-                    isEqualToString:CustomTabBarHomePageID]) {
-                return;
-            }
-            [self.gridView
-                beginInteractiveMovementForItemAtIndexPath:indexPath];
-            break;
-        }
-        case UIGestureRecognizerStateChanged:
-            [self.gridView
-                updateInteractiveMovementTargetPosition:location];
-            break;
-        case UIGestureRecognizerStateEnded:
-            [self.gridView endInteractiveMovement];
-            break;
-        default:
-            [self.gridView cancelInteractiveMovement];
-            break;
-    }
-}
-
-- (void)handleReorderGesture:(UILongPressGestureRecognizer*)gesture {
-    CGPoint location = [gesture locationInView:self.previewView];
-
-    switch (gesture.state) {
-        case UIGestureRecognizerStateBegan: {
-            NSIndexPath* indexPath =
-                [self.previewView indexPathForItemAtPoint:location];
-            // Home stays pinned first and can't be dragged.
-            if (!indexPath || indexPath.item == 0) {
-                return;
-            }
-            [self.previewView beginInteractiveMovementForItemAtIndexPath:indexPath];
-            break;
-        }
-        case UIGestureRecognizerStateChanged:
-            [self.previewView updateInteractiveMovementTargetPosition:location];
-            break;
-        case UIGestureRecognizerStateEnded:
-            [self.previewView endInteractiveMovement];
-            break;
-        default:
-            [self.previewView cancelInteractiveMovement];
-            break;
-    }
 }
 
 #pragma mark - UICollectionViewDataSource
@@ -663,16 +605,6 @@ static UIViewController* findViewControllerOfClass(UIViewController* vc,
             isEqualToString:CustomTabBarHomePageID];
     }
     return NO;
-}
-
-- (NSIndexPath*)collectionView:(UICollectionView*)collectionView
-    targetIndexPathForMoveFromItemAtIndexPath:(NSIndexPath*)originalIndexPath
-                          toProposedIndexPath:(NSIndexPath*)proposedIndexPath {
-    // Keep Home pinned first in either draggable surface.
-    if (proposedIndexPath.item == 0) {
-        return [NSIndexPath indexPathForItem:1 inSection:0];
-    }
-    return proposedIndexPath;
 }
 
 - (void)collectionView:(UICollectionView*)collectionView

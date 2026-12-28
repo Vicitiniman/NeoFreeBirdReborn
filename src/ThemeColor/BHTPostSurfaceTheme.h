@@ -4,6 +4,9 @@ FOUNDATION_EXPORT UIColor* BHTThemedSurfaceBackground(UIView* view, UIColor* nat
 FOUNDATION_EXPORT void BHTApplyPostSurfaceTheme(UIView* view);
 FOUNDATION_EXPORT void BHTApplySurfaceBackdropTheme(UIView* view);
 FOUNDATION_EXPORT void BHTApplyAppContainerTheme(UIViewController* controller);
+FOUNDATION_EXPORT void BHTApplyTimelineTheme(UIViewController* controller);
+FOUNDATION_EXPORT void BHTRegisterHomeTabStrip(UIView* accessory);
+FOUNDATION_EXPORT void BHTApplyHomeTabStripTheme(UIView* strip);
 FOUNDATION_EXPORT void BHTApplyProfileContainerTheme(UIViewController* controller);
 FOUNDATION_EXPORT void BHTApplyProfileStatsTheme(UIViewController* controller);
 FOUNDATION_EXPORT NSDictionary* BHTPostSurfaceThemeDiagnostics(void);

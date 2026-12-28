@@ -4,6 +4,7 @@
 //
 
 #import "HookHelpers.h"
+#import "ThemeColor/BHTPostSurfaceTheme.h"
 #import "Compatibility/BHTCompatibilityReporter.h"
 #import "Likes/BHTLikesTab.h"
 #import "Timeline/BHTForYouKeywordFilter.h"
@@ -355,12 +356,14 @@ static void SyncHomeAddTabButton(id container, BOOL hidden) {
 
 - (id)tfn_navigationBarAccessoryView {
     id accessoryView = %orig;
+    BHTRegisterHomeTabStrip(accessoryView);
     SyncHomeAddTabButton(self, [BHTSettings boolForKey:@"hide_custom_timelines"]);
     return accessoryView;
 }
 
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
+    BHTApplyTimelineTheme((UIViewController*)self);
     SyncHomeAddTabButton(self, [BHTSettings boolForKey:@"hide_custom_timelines"]);
 }
 
@@ -391,12 +394,14 @@ static void SyncHomeAddTabButton(id container, BOOL hidden) {
 
 - (id)tfn_navigationBarAccessoryView {
     id accessory = %orig;
+    BHTRegisterHomeTabStrip(accessory);
     SyncHomeAddTabButton(self, [BHTSettings boolForKey:@"hide_custom_timelines"]);
     return accessory;
 }
 
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
+    BHTApplyTimelineTheme((UIViewController*)self);
     SyncHomeAddTabButton(self, [BHTSettings boolForKey:@"hide_custom_timelines"]);
 }
 
@@ -1353,6 +1358,8 @@ static BOOL BHTShouldCollapseTimelineModule(id controller) {
 
 - (void)viewWillAppear:(BOOL)animated {
     %orig;
+
+    BHTApplyTimelineTheme((UIViewController*)self);
 
     // A controller can be reused after switching feeds. Start a fresh content
     // generation so its cached role and keyword decisions cannot cross that

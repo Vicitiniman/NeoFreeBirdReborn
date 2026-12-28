@@ -143,6 +143,74 @@ void BHTApplyAppContainerTheme(UIViewController* controller) {
     if (controller.view.window) BHTApplySurfaceBackdropTheme(controller.view.window);
 }
 
+// Follow only plain container views down to the first scrolling surface.
+// Never traverse rows, media, player overlays or the glass material itself.
+static void BHTThemeListBackings(UIView* root) {
+    NSMutableArray<UIView*>* queue = [NSMutableArray arrayWithObject:root];
+    for (NSUInteger i = 0; i < queue.count; ++i) {
+        UIView* view = queue[i];
+        if ([view isKindOfClass:UICollectionView.class] || [view isKindOfClass:UITableView.class]) {
+            BHTApplySurfaceBackdropTheme(view);
+            UIView* backing = [view isKindOfClass:UICollectionView.class] ?
+                ((UICollectionView*)view).backgroundView : ((UITableView*)view).backgroundView;
+            if (backing.class == UIView.class) BHTApplyPostSurfaceTheme(backing);
+            continue;
+        }
+        for (UIView* child in view.subviews) {
+            if (queue.count >= 20) break;
+            if (child.class == UIView.class || [child isKindOfClass:UICollectionView.class] ||
+                [child isKindOfClass:UITableView.class]) [queue addObject:child];
+        }
+    }
+}
+
+void BHTApplyTimelineTheme(UIViewController* controller) {
+    if (!NSThread.isMainThread || !controller.isViewLoaded || !BHTIsSupportedHost()) return;
+    BHTApplySurfaceBackdropTheme(controller.view);
+    id list = BHTSurfaceObject(controller, @"dataView");
+    if ([list isKindOfClass:UITableView.class] || [list isKindOfClass:UICollectionView.class]) {
+        BHTThemeListBackings(list);
+    } else {
+        BHTThemeListBackings(controller.view);
+    }
+}
+
+static char BHTHomeStripKey;
+
+void BHTRegisterHomeTabStrip(UIView* accessory) {
+    if (!NSThread.isMainThread || ![accessory isKindOfClass:UIView.class] || !BHTIsSupportedHost()) return;
+    Class stripClass = NSClassFromString(@"_TtC10TFNUISwift25LegacySegmentedTabBarView");
+    if (!stripClass) return;
+    UIView* strip = [accessory isKindOfClass:stripClass] ? accessory : nil;
+    if (!strip) {
+        for (UIView* child in accessory.subviews) {
+            if ([child isKindOfClass:stripClass]) { strip = child; break; }
+        }
+    }
+    if (!strip || objc_getAssociatedObject(strip, &BHTHomeStripKey)) return;
+    objc_setAssociatedObject(strip, &BHTHomeStripKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    BHTApplyHomeTabStripTheme(strip);
+}
+
+void BHTApplyHomeTabStripTheme(UIView* strip) {
+    if (!NSThread.isMainThread || !strip.window || !BHTIsSupportedHost()) return;
+    if (objc_getAssociatedObject(strip, &BHTHomeStripKey)) {
+        BHTApplySurfaceBackdropTheme(strip);
+        BHTThemeListBackings(strip);
+        return;
+    }
+    Class home = NSClassFromString(@"_TtC32TwitterHomeFeatureImplementation35HomeTimelineContainerViewController");
+    Class homeItems = NSClassFromString(@"THFHomeTimelineItemsViewController");
+    UIResponder* owner = strip.nextResponder;
+    for (NSUInteger i = 0; owner && i < 24; ++i, owner = owner.nextResponder) {
+        if ((home && [owner isKindOfClass:home]) || (homeItems && [owner isKindOfClass:homeItems])) {
+            BHTApplySurfaceBackdropTheme(strip);
+            BHTThemeListBackings(strip);
+            return;
+        }
+    }
+}
+
 void BHTApplyProfileContainerTheme(UIViewController* controller) {
     BHTApplyAppContainerTheme(controller);
     if (!controller.isViewLoaded) return;
@@ -155,18 +223,7 @@ void BHTApplyProfileContainerTheme(UIViewController* controller) {
         id tabBar = BHTSurfaceObject(child, @"tabBarView");
         if (![tabBar isKindOfClass:UIView.class]) continue;
         BHTApplySurfaceBackdropTheme(tabBar);
-        // The segmented bar owns a collection with a separate fill. Stop there;
-        // cells, highlight planes, icons and media remain native.
-        NSMutableArray* queue = [NSMutableArray arrayWithObject:tabBar];
-        NSUInteger budget = 20;
-        while (queue.count && budget--) {
-            UIView* candidate = queue.firstObject;
-            [queue removeObjectAtIndex:0];
-            for (UIView* view in candidate.subviews) {
-                if ([view isKindOfClass:UICollectionView.class]) BHTApplySurfaceBackdropTheme(view);
-                else if (view.class == UIView.class && queue.count < 20) [queue addObject:view];
-            }
-        }
+        BHTThemeListBackings(tabBar);
     }
 }
 

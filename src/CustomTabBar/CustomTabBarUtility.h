@@ -27,8 +27,8 @@ extern NSString* const TabPanelIDKey; // T1 panel ID (NSNumber)
 + (void)recordTabViews:(NSArray*)tabViews;
 + (void)recordTabMetadata:(NSArray<NSDictionary*>*)metadata;
 
-// Every tab the app has built this session (or last session), in the order
-// seen.
+// The active glass controller's native destinations and the tweak's own
+// tabs. Older hosts use the registry captured from native tab views.
 + (NSArray<NSDictionary*>*)availableTabs;
 
 // Metadata for a single tab, or nil if it has never been seen.
@@ -38,6 +38,7 @@ extern NSString* const TabPanelIDKey; // T1 panel ID (NSNumber)
 // the user has never customised the bar, so callers can fall back to the
 // default.
 + (nullable NSArray<NSString*>*)visiblePageIDsInOrder;
++ (NSArray<NSString*>*)editorPageIDs;
 
 // Whether the standalone Likes destination is selected in this editor. Before
 // the first editor save, this also migrates beta.8's former timeline toggle.

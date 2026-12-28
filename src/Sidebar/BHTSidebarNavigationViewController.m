@@ -1,6 +1,7 @@
 #import "Sidebar/BHTSidebarNavigationViewController.h"
 
 #import <objc/runtime.h>
+#import "CustomTabBar/BHTCollectionReorder.h"
 
 #import "Core/BHTBundle.h"
 #import "Core/TwitterChirpFont.h"
@@ -171,11 +172,7 @@ static void BHTPulseSidebarSearchTarget(UIView* target) {
         withReuseIdentifier:kBHTSidebarGridFooterID];
     [self.view addSubview:self.gridView];
 
-    UILongPressGestureRecognizer* longPress =
-        [[UILongPressGestureRecognizer alloc]
-            initWithTarget:self
-                    action:@selector(handleGridReorder:)];
-    [self.gridView addGestureRecognizer:longPress];
+    BHTEnableCollectionReordering(self.gridView);
 }
 
 - (void)setupPreviewRow {
@@ -199,11 +196,7 @@ static void BHTPulseSidebarSearchTarget(UIView* target) {
             [CustomTabBarPreviewCell reuseIdentifier]];
     [self.view addSubview:self.previewView];
 
-    UILongPressGestureRecognizer* longPress =
-        [[UILongPressGestureRecognizer alloc]
-            initWithTarget:self
-                    action:@selector(handlePreviewReorder:)];
-    [self.previewView addGestureRecognizer:longPress];
+    BHTEnableCollectionReordering(self.previewView);
 
     self.separator = [UIView new];
     self.separator.translatesAutoresizingMaskIntoConstraints = NO;
@@ -302,13 +295,8 @@ static void BHTPulseSidebarSearchTarget(UIView* target) {
                 handler:^(__unused UIAlertAction* action) {
                     typeof(self) strongSelf = weakSelf;
                     if (!strongSelf) return;
-                    strongSelf.selectedItems =
-                        [[BHTSidebarNavigationUtility canonicalItemIDs]
-                            mutableCopy];
-                    [strongSelf syncGridOrderToSelection];
-                    [strongSelf recomputeChanges];
-                    [strongSelf.gridView reloadData];
-                    [strongSelf.previewView reloadData];
+                    [BHTSidebarNavigationUtility resetSelection];
+                    [strongSelf loadData];
                 }]];
     [alert addAction:[UIAlertAction
         actionWithTitle:[[BHTBundle sharedBundle]
@@ -317,56 +305,6 @@ static void BHTPulseSidebarSearchTarget(UIView* target) {
                   style:UIAlertActionStyleCancel
                 handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
-}
-
-#pragma mark - Reordering
-
-- (void)handleGridReorder:(UILongPressGestureRecognizer*)gesture {
-    CGPoint point = [gesture locationInView:self.gridView];
-    switch (gesture.state) {
-        case UIGestureRecognizerStateBegan: {
-            NSIndexPath* path =
-                [self.gridView indexPathForItemAtPoint:point];
-            if (path) {
-                [self.gridView
-                    beginInteractiveMovementForItemAtIndexPath:path];
-            }
-            break;
-        }
-        case UIGestureRecognizerStateChanged:
-            [self.gridView updateInteractiveMovementTargetPosition:point];
-            break;
-        case UIGestureRecognizerStateEnded:
-            [self.gridView endInteractiveMovement];
-            break;
-        default:
-            [self.gridView cancelInteractiveMovement];
-            break;
-    }
-}
-
-- (void)handlePreviewReorder:(UILongPressGestureRecognizer*)gesture {
-    CGPoint point = [gesture locationInView:self.previewView];
-    switch (gesture.state) {
-        case UIGestureRecognizerStateBegan: {
-            NSIndexPath* path =
-                [self.previewView indexPathForItemAtPoint:point];
-            if (path) {
-                [self.previewView
-                    beginInteractiveMovementForItemAtIndexPath:path];
-            }
-            break;
-        }
-        case UIGestureRecognizerStateChanged:
-            [self.previewView updateInteractiveMovementTargetPosition:point];
-            break;
-        case UIGestureRecognizerStateEnded:
-            [self.previewView endInteractiveMovement];
-            break;
-        default:
-            [self.previewView cancelInteractiveMovement];
-            break;
-    }
 }
 
 #pragma mark - Collection data source

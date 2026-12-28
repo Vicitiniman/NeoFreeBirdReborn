@@ -41,6 +41,12 @@ public final class BHTSidebarRuntime: NSObject {
         "communities",
         "news",
         "lists",
+        "grok",
+        "money",
+        "calls",
+        "jobs",
+        "articles",
+        "community_notes",
         "chat",
         "notifications",
         "spaces",
@@ -115,12 +121,12 @@ public final class BHTSidebarRuntime: NSObject {
             uniqueKeysWithValues: visible.enumerated().map { ($1, $0) }
         )
         var selected = Set(visible)
-        // The promotion has a dedicated navigation-editor switch. Keep older
-        // row-based hosts in sync without making a second visibility choice.
+        // Respect existing installations using only the Grok switch, including
+        // older versions of the drawer with a separate promotional row.
         if (UserDefaults.standard.object(forKey: "hide_grok_sidebar") as? NSNumber)?.boolValue ?? true {
-            selected.remove("grok_bot")
+            selected.subtract(["grok", "grok_bot"])
         } else {
-            selected.insert("grok_bot")
+            selected.formUnion(["grok", "grok_bot"])
         }
         var changed = false
 
@@ -325,7 +331,7 @@ public final class BHTSidebarRuntime: NSObject {
             .sorted {
                 let left = rank[$0.key] ?? Int.max
                 let right = rank[$1.key] ?? Int.max
-                return left < right
+                return left == right ? $0.key < $1.key : left < right
             }
             .map { ($0.key, $0.value) }
 
@@ -349,16 +355,13 @@ public final class BHTSidebarRuntime: NSObject {
             liveInsertionIndex ?? cached.insertionIndex,
             values.count
         )
+        let managedIndices = Set(recognized.map { $0.0 })
         for (index, value) in values.enumerated() {
             if index == insertionIndex && !insertedConfiguredItems {
                 replacement.append(contentsOf: ordered.map { $0.1 })
                 insertedConfiguredItems = true
             }
-            if identifier(for: value) != nil {
-                continue
-            } else {
-                replacement.append(value)
-            }
+            if !managedIndices.contains(index) { replacement.append(value) }
         }
         if !insertedConfiguredItems {
             replacement.append(contentsOf: ordered.map { $0.1 })
@@ -462,6 +465,12 @@ public final class BHTSidebarRuntime: NSObject {
         return created
     }
 
+    private static let setterTypes = [
+        "primaryItems": "Swift.Array<TwitterDash.DashPrimaryItem>",
+        "folderItems": "Swift.Array<TwitterDash.DashFolderItem>",
+        "tertiaryItems": "Swift.Array<TwitterDash.DashTertiaryItem>",
+    ]
+
     private static let setterSymbols = [
         "primaryItems":
             "$s11TwitterDash0B10DataSourceC12primaryItemsSayAA0B11PrimaryItemVGvs",
@@ -491,7 +500,11 @@ public final class BHTSidebarRuntime: NSObject {
         #if BHT_SIDEBAR_TESTS
         if let testSetter { return testSetter(property, replacement, object) }
         #endif
-        guard MemoryLayout<T>.size == MemoryLayout<UInt>.size,
+        // A reflection fallback can also find unrelated data sources and
+        // nested arrays. Reject those before calling a concrete Swift setter.
+        guard String(reflecting: type(of: object)) == "TwitterDash.DashDataSource",
+              setterTypes[property] == String(reflecting: T.self),
+              MemoryLayout<T>.size == MemoryLayout<UInt>.size,
               let symbolName = setterSymbols[property],
               let setterSymbol = symbol(named: symbolName),
               let retainSymbol =
@@ -530,6 +543,19 @@ public final class BHTSidebarRuntime: NSObject {
 
     private static func identifier(for value: Any) -> String? {
         let fields = Mirror(reflecting: value).children
+        let title = fields.first(where: { $0.label == "title" }).flatMap { unwrapOptional($0.value) as? String }
+        let normalized = title?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        // Some versions use the same note or currency icon for different destinations.
+        switch normalized {
+        case "grok", "grok ai": return "grok"
+        case "money", "x money": return "money"
+        case "calls", "audio and video calls": return "calls"
+        case "jobs", "job search": return "jobs"
+        case "articles", "article": return "articles"
+        case "community notes", "birdwatch": return "community_notes"
+        case "monetization", "settings and privacy", "help center": return nil
+        default: break
+        }
         // Icon asset names are stable across UI languages. X's current primary
         // row IDs are UUIDs, so those cannot identify a saved preference.
         if let icon = fields.first(where: { $0.label == "iconName" }) {
@@ -545,20 +571,18 @@ public final class BHTSidebarRuntime: NSObject {
             case "spaces", "spaces_stroke": return "spaces"
             case "subscriptions", "subscriptions_stroke", "subscription", "subscription_stroke",
                  "subscribe", "subscribe_stroke", "super_follow", "super_follow_stroke": return "subscriptions"
+            case "grok", "grok_stroke", "grok_icon_stroke", "grok_icon_blackhole_stroke",
+                 "grok_moon_stroke", "xai_grok_tab_stroke", "grok_bot_logo_stroke": return "grok"
+            case "money", "money_stroke", "cash_stroke", "money_hand_stroke", "wallet_stroke": return "money"
+            case "phone", "phone_stroke", "calls_stroke": return "calls"
+            case "jobs", "jobs_stroke", "briefcase_stroke": return "jobs"
+            case "article_stroke", "articles_stroke", "notes_stroke", "notebook_stroke", "article": return "articles"
+            case "birdwatch_flag_stroke", "community_notes_stroke", "birdwatch_stroke": return "community_notes"
+            case "verified_stroke", "premium_stroke": return "blue"
             case "grok_bot", "grok_bot_stroke", "grok_bot_logo", "grokbot": return "grok_bot"
             default: break
             }
         }
-        guard let title = fields
-            .first(where: { $0.label == "title" })?
-            .value as? String
-        else {
-            return nil
-        }
-        let normalized = title
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased()
-
         switch normalized {
         case "profile":
             return "profile"

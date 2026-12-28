@@ -850,8 +850,8 @@ static NSArray* BHTConfiguredNativeMediaActionItems(
         shareFileItem, &kBHTMediaActionInjectedKey, @YES,
         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
-    [newItems addObject:downloadItem];
-    [newItems addObject:shareFileItem];
+    if (downloadItem) [newItems addObject:downloadItem];
+    if (shareFileItem) [newItems addObject:shareFileItem];
 
     NSArray* configured =
         BHTMediaActionApplyPreferences(newItems, mediaKind);
@@ -862,6 +862,147 @@ static NSArray* BHTConfiguredNativeMediaActionItems(
     }
     return configured;
 }
+
+// MARK: - Media already open in X's immersive viewer
+
+@interface BHTImmersiveSelection : NSObject
++ (NSInteger)indexWithPager:(id)pager transitionIndex:(NSInteger)index count:(NSInteger)count;
++ (NSArray*)standaloneItemsForCard:(id)card;
+@end
+
+static id BHTViewerObject(id owner, NSString* name) {
+    SEL selector = NSSelectorFromString(name);
+    Method method = owner ? class_getInstanceMethod([owner class], selector) : NULL;
+    if (!method || method_getNumberOfArguments(method) != 2) return nil;
+    char type[16] = {0};
+    method_getReturnType(method, type, sizeof(type));
+    return type[0] == '@' ? ((id (*)(id, SEL))objc_msgSend)(owner, selector) : nil;
+}
+
+static UIViewController* BHTViewerForCard(UIView* card) {
+    Class viewer = NSClassFromString(@"T1ImmersiveViewController");
+    if (!viewer || !card.window) return nil;
+    for (UIResponder* responder = card.nextResponder; responder; responder = responder.nextResponder) {
+        if (![responder isKindOfClass:viewer]) continue;
+        UIViewController* controller = (UIViewController*)responder;
+        if (controller.presentedViewController || controller.isBeingDismissed ||
+            BHTViewerObject(controller, @"getCurrentCardView") != card) return nil;
+        return controller;
+    }
+    return nil;
+}
+
+static id BHTViewerEntity(UIViewController* viewer, UIView* card, UIView* pager) {
+    id status = BHTViewerObject(card, @"status");
+    // Keep one ordered source intact. Merging representations or dropping
+    // invalid entries before indexing shifts the target in mixed albums.
+    id items = BHTViewerObject(status, @"representedMediaEntities");
+    if (![items isKindOfClass:NSArray.class] || ![items count]) {
+        items = BHTViewerObject(BHTViewerObject(status, @"extendedEntities"), @"media");
+    }
+    if (![items isKindOfClass:NSArray.class] || ![items count]) {
+        items = BHTViewerObject(BHTViewerObject(status, @"entities"), @"media");
+    }
+    if (![items isKindOfClass:NSArray.class] || ![items count]) {
+        items = [BHTImmersiveSelection standaloneItemsForCard:card];
+    }
+    if ([items isKindOfClass:NSArray.class] && [items count]) {
+        NSInteger index = -1;
+        SEL selector = NSSelectorFromString(@"currentMediaIndexForTransition");
+        Method method = class_getInstanceMethod(viewer.class, selector);
+        char type[16] = {0};
+        if (method && method_getNumberOfArguments(method) == 2) {
+            method_getReturnType(method, type, sizeof(type));
+            if (!strcmp(type, @encode(NSInteger))) {
+                index = ((NSInteger (*)(id, SEL))objc_msgSend)(viewer, selector);
+            }
+        }
+        index = [BHTImmersiveSelection indexWithPager:pager transitionIndex:index count:[items count]];
+        if (index < 0) return nil;
+        id item = [(NSArray*)items objectAtIndex:index];
+        return BHTLooksLikeMediaEntity(item) ? item : BHTViewerObject(item, @"mediaEntity");
+    }
+    id producer = BHTViewerObject(card, @"playerSessionProducer");
+    return BHTViewerObject(BHTViewerObject(producer, @"sessionProducible"), @"mediaEntity");
+}
+
+@interface BHTViewerHold : NSObject <UIGestureRecognizerDelegate>
+@property(nonatomic, weak) UIView* pager;
+@property(nonatomic, weak) UIViewController* viewer;
+@property(nonatomic, copy) NSArray* actions;
+@end
+
+@implementation BHTViewerHold
+- (BOOL)gestureRecognizer:(UIGestureRecognizer*)gesture shouldReceiveTouch:(UITouch*)touch {
+    self.pager = nil;
+    Class pagerType = NSClassFromString(@"_TtC14T1TwitterSwift23ImmersiveMediaPagerView");
+    for (UIView* view = touch.view; view && view != gesture.view; view = view.superview) {
+        if ([view isKindOfClass:UIControl.class] || [view isKindOfClass:UITextView.class]) return NO;
+        if ([view isKindOfClass:UIScrollView.class]) {
+            UIScrollView* scroll = (UIScrollView*)view;
+            if (scroll.zooming || scroll.dragging || scroll.decelerating) return NO;
+        }
+        if (pagerType && [view isKindOfClass:pagerType]) self.pager = view;
+    }
+    return YES;
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer*)gesture
+    shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer*)other {
+    return [other isKindOfClass:UILongPressGestureRecognizer.class];
+}
+
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer*)gesture {
+    self.actions = nil;
+    UIViewController* viewer = BHTViewerForCard(gesture.view);
+    if (!viewer || gesture.numberOfTouches != 1 ||
+        ![%c(TFNMenuSheetViewController) instancesRespondToSelector:@selector(initWithActionItems:)] ||
+        ![%c(TFNMenuSheetViewController) instancesRespondToSelector:
+            @selector(tfnPresentedCustomPresentFromViewController:animated:completion:)] ||
+        ![%c(TFNActionItem) respondsToSelector:@selector(actionItemWithTitle:imageName:action:)]) return NO;
+    id entity = BHTViewerEntity(viewer, gesture.view, self.pager);
+    if (!BHTLooksLikeMediaEntity(entity)) return NO;
+    if (BHTViewerObject(entity, @"videoInfo")) {
+        if (!BHTIsDownloadableVideoEntity(entity)) return NO;
+    } else if (!BHTViewerObject(entity, @"mediaURL") && !BHTViewerObject(entity, @"mediaURLHttps")) {
+        return NO;
+    }
+    self.viewer = viewer;
+    self.actions = BHTConfiguredNativeMediaActionItems(viewer, @[], @[entity]);
+    BHTRecordMediaActionObservation(@"immersiveHold", BHTMediaActionKindName(
+        BHTMediaActionKindForEntities(@[entity])), 0, self.actions.count, 1);
+    return self.actions.count > 0;
+}
+
+- (void)held:(UILongPressGestureRecognizer*)gesture {
+    NSArray* items = self.actions;
+    self.actions = nil;
+    if (gesture.state != UIGestureRecognizerStateBegan || !items.count) return;
+    UIViewController* viewer = self.viewer;
+    if (!viewer || viewer != BHTViewerForCard(gesture.view)) return;
+    TFNMenuSheetViewController* menu = [[%c(TFNMenuSheetViewController) alloc] initWithActionItems:items];
+    if ([menu respondsToSelector:@selector(setShouldPresentAsMenu:)]) menu.shouldPresentAsMenu = YES;
+    if ([menu respondsToSelector:@selector(setSourceView:)]) menu.sourceView = gesture.view;
+    [menu tfnPresentedCustomPresentFromViewController:viewer animated:YES completion:nil];
+}
+@end
+
+static char kBHTViewerHoldKey;
+%hook _TtC14T1TwitterSwift17ImmersiveCardView
+- (void)didMoveToWindow {
+    %orig;
+    UIView* card = (UIView*)self;
+    if (!card.window || !BHTIsSupportedHost() || objc_getAssociatedObject(card, &kBHTViewerHoldKey)) return;
+    BHTViewerHold* handler = [BHTViewerHold new];
+    UILongPressGestureRecognizer* press = [[UILongPressGestureRecognizer alloc]
+        initWithTarget:handler action:@selector(held:)];
+    press.minimumPressDuration = 0.35;
+    press.allowableMovement = 10;
+    press.delegate = handler;
+    objc_setAssociatedObject(card, &kBHTViewerHoldKey, handler, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [card addGestureRecognizer:press];
+}
+%end
 
 // X 12.9's timeline photo/video preview handlers call this media-specific
 // builder. The older _t1_actionItemsForStatus: path below is for a different,
