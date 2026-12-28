@@ -1,8 +1,8 @@
 Package: com.vicitiniman.neofreebird
 Name: NeoFreeBird
-Version: 6.1.0-beta.77
+Version: 6.1.0-beta.78
 Architecture: iphoneos-arm
-Description: A modular X client enhancement tweak with X 12.40.1 compatibility.
+Description: A modular X client enhancement tweak with X 12.55 build 55 compatibility.
 Maintainer: Vicitiniman
 Author: BHTwitter and NeoFreeBird contributors
 Section: Tweaks

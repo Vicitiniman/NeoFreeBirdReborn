@@ -8,9 +8,3 @@
 @property(nonatomic, weak) UIViewController* parentViewController;
 @end
 @implementation UIViewController @end
-@interface TFNItemsDataViewController : UIViewController @end
-@implementation TFNItemsDataViewController @end
-@interface T1GenericSettingsViewController : TFNItemsDataViewController @end
-@implementation T1GenericSettingsViewController @end
-@interface T1SettingsViewController : TFNItemsDataViewController @end
-@implementation T1SettingsViewController @end

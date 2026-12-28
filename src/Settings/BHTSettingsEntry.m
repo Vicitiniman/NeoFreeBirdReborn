@@ -8,8 +8,7 @@
 
 BOOL BHTSettingsEntryIsContainer(UIViewController* controller) {
     if (!controller) return NO;
-    for (NSString* name in @[@"T1GenericSettingsViewController", @"T1SettingsViewController",
-             @"XSettings.SettingsListViewController", @"_TtC9XSettings26SettingsListViewController",
+    for (NSString* name in @[@"XSettings.SettingsListViewController", @"_TtC9XSettings26SettingsListViewController",
              @"T1TwitterSwift.SettingsChromeViewController", @"_TtC14T1TwitterSwift28SettingsChromeViewController"]) {
         Class cls = NSClassFromString(name);
         if (cls && [controller isKindOfClass:cls]) return YES;

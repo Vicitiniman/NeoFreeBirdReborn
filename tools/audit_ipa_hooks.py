@@ -98,7 +98,7 @@ def hooks(inv):
     system = ('UI', 'NS', 'AV', 'WK', 'CA', 'SF', 'PH')
     inherited_system = {
         'UIView': {'-didMoveToWindow', '-layoutSubviews', '-didAddSubview:',
-                   '-traitCollectionDidChange:', '-setHidden:', '-setAlpha:', '-sizeThatFits:'},
+                   '-traitCollectionDidChange:', '-setHidden:', '-setAlpha:', '-setBackgroundColor:', '-sizeThatFits:'},
         'UIViewController': {'-viewDidLoad', '-viewWillAppear:', '-viewDidAppear:',
                              '-viewWillDisappear:', '-viewDidDisappear:',
                              '-viewDidLayoutSubviews', '-traitCollectionDidChange:'},

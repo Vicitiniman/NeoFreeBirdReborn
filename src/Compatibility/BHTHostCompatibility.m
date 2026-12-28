@@ -1,8 +1,8 @@
 #import "BHTHostCompatibility.h"
 #include <string.h>
 
-NSString* const BHTTargetAppVersion = @"12.40.1";
-NSString* const BHTTargetAppBuild = @"1";
+NSString* const BHTTargetAppVersion = @"12.55";
+NSString* const BHTTargetAppBuild = @"55";
 
 BOOL BHTHostVersionIsSupported(NSString* version, NSString* build) {
     return [version isKindOfClass:NSString.class] &&
@@ -12,9 +12,17 @@ BOOL BHTHostVersionIsSupported(NSString* version, NSString* build) {
 }
 
 BOOL BHTIsSupportedHost(void) {
-    return BHTHostVersionIsSupported(
-        [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"],
-        [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleVersion"]);
+    // Bundle metadata is immutable for the lifetime of the host process.
+    // This check also runs in scrolling, layout and media hooks.
+    static dispatch_once_t once;
+    static BOOL supported;
+    dispatch_once(&once, ^{
+        NSBundle* bundle = NSBundle.mainBundle;
+        supported = BHTHostVersionIsSupported(
+            [bundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"],
+            [bundle objectForInfoDictionaryKey:@"CFBundleVersion"]);
+    });
+    return supported;
 }
 
 BOOL BHTAccountRemovalMethodIsSupported(Method method) {
@@ -26,4 +34,11 @@ BOOL BHTAccountRemovalMethodIsSupported(Method method) {
            [signature getArgumentTypeAtIndex:2][0] == '@' &&
            strcmp([signature getArgumentTypeAtIndex:3], "q") == 0 &&
            strcmp([signature getArgumentTypeAtIndex:4], "@?") == 0;
+}
+
+BOOL BHTAccountLoginEntryMethodIsSupported(Method method) {
+    if (!method || method_getNumberOfArguments(method) != 2) return NO;
+    char result[8] = {0};
+    method_getReturnType(method, result, sizeof(result));
+    return strcmp(result, "v") == 0;
 }

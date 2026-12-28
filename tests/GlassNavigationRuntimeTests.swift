@@ -21,6 +21,7 @@ private struct Tab {
     let makeRootViewController: () -> UIViewController
     let reTapAction: ReTap
     let longPressAction: LongPress?
+    var tapInterceptor: (() -> Void)? = nil
 }
 private final class Controller: NSObject {
     var orderedTabs: [Tab]
@@ -123,6 +124,25 @@ private final class FactoryCapture { let marker = "retained-factory" }
         precondition(BHTGlassNavigationRuntime.clone(withAction, id: "x", title: "x", image: native[0].icon,
             selectedImage: native[0].selectedIcon, factory: { UIViewController() }) == nil,
             "Do not copy an unrelated native action into an owned tab")
+        var intercepted = native[0]
+        intercepted.tapInterceptor = {}
+        precondition(BHTGlassNavigationRuntime.clone(intercepted, id: "x", title: "x", image: native[0].icon,
+            selectedImage: native[0].selectedIcon, factory: { UIViewController() }) == nil,
+            "A 12.55 tap interceptor must never be copied to an owned tab")
+        var interceptedSearch = native[1]
+        interceptedSearch.tapInterceptor = {}
+        let hostOnly = Controller([intercepted, interceptedSearch])
+        let beforeBlocked = writes
+        _ = BHTGlassNavigationRuntime.apply(to: hostOnly, account: account, generation: 1,
+            visiblePages: defaultPages, registry: [],
+            settingsFactory: { UIViewController() }, likesFactory: { UIViewController() })
+        precondition(writes == beforeBlocked, "Keep native navigation when every tab has a custom action")
+        let duplicates = Controller([tab("home"), tab("home"), tab("search")])
+        let beforeDuplicates = writes
+        _ = BHTGlassNavigationRuntime.apply(to: duplicates, account: account, generation: 1,
+            visiblePages: defaultPages, registry: [],
+            settingsFactory: { UIViewController() }, likesFactory: { UIViewController() })
+        precondition(writes == beforeDuplicates, "Keep the host array intact during transient duplicate snapshots")
         let renamedHome = Controller([tab("new-home-format"), tab("search"), tab("notifications")])
         _ = BHTGlassNavigationRuntime.apply(to: renamedHome, account: account, generation: 1,
             visiblePages: ["home", "ntab", "guide"], registry: [],

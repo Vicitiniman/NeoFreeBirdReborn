@@ -4,6 +4,7 @@
 //
 
 #import "HookHelpers.h"
+#include <string.h>
 
 // MARK: - Immersive Player Timestamp
 
@@ -45,29 +46,35 @@ static const uint8_t* immersiveCardStateMetadata(void) {
     return metadata;
 }
 
-// Reads a Bool field through the struct's field offset vector, the same way the
-// app's own compiled accesses do, so byte offsets never have to be hardcoded.
-static BOOL cardStateBoolField(const uint8_t* state,
-                               const char* fieldName,
-                               BOOL* outValue) {
-    const uint8_t* metadata = immersiveCardStateMetadata();
-    if (!metadata) {
-        return NO;
-    }
+// Resolve both stored Bool offsets once. A missing record, changed type or
+// invalid instance layout leaves the player's original alpha in charge.
+typedef struct {
+    int32_t panning;
+    int32_t chromeFaded;
+} BHTCardFlagOffsets;
 
+static BOOL cardStateBoolOffset(const uint8_t* metadata, const char* name, int32_t* offset) {
+    if (!metadata) return NO;
     const uint8_t* descriptor = *(const uint8_t* const*)(metadata + 8);
-    uint32_t fieldIndex = 0;
-    if (!cardStateFieldIndex(descriptor, fieldName, &fieldIndex)) return NO;
-    uint32_t numFields = *(const uint32_t*)(descriptor + 20);
-    uint32_t offsetVectorOffset = *(const uint32_t*)(descriptor + 24);
-    if (fieldIndex >= numFields || offsetVectorOffset == 0) {
-        return NO;
-    }
-
-    const int32_t* fieldOffsets =
-        (const int32_t*)(metadata + offsetVectorOffset * sizeof(void*));
-    *outValue = state[fieldOffsets[fieldIndex]] & 1;
+    uint32_t index = 0;
+    if (!descriptor || !cardStateFieldIndex(descriptor, name, &index)) return NO;
+    uint32_t vector = *(const uint32_t*)(descriptor + 24);
+    if (vector < 2 || vector > 128) return NO;
+    const uint8_t* fields = descriptor + 16 + *(const int32_t*)(descriptor + 16);
+    uint16_t recordSize = *(const uint16_t*)(fields + 10);
+    const uint8_t* typeField = fields + 16 + index * recordSize + 4;
+    int32_t relative = *(const int32_t*)typeField;
+    if (!relative || memcmp(typeField + relative, "Sb", 3) != 0) return NO;
+    const int32_t* offsets = (const int32_t*)(metadata + vector * sizeof(void*));
+    if (offsets[index] < 9) return NO;
+    *offset = offsets[index];
     return YES;
+}
+
+static BOOL resolveCardFlags(const uint8_t* metadata, BHTCardFlagOffsets* flags) {
+    return cardStateBoolOffset(metadata, "isPanningBetweenCards", &flags->panning) &&
+           cardStateBoolOffset(metadata, "isChromeFadedOutWhilePanning", &flags->chromeFaded) &&
+           flags->panning != flags->chromeFaded;
 }
 
 // displayMode is a Swift enum stored as an 8-byte case index followed by a
@@ -81,27 +88,26 @@ static BOOL progressLabelAlphaFromState(id pluginView, CGFloat* outAlpha) {
         return NO;
     }
 
-    uint8_t* state =
-        (uint8_t*)(__bridge void*)pluginView + ivar_getOffset(stateIvar);
-    uint64_t displayModeCase = *(uint64_t*)state;
+    static dispatch_once_t once;
+    static BOOL available;
+    static BHTCardFlagOffsets flags;
+    dispatch_once(&once, ^{
+        available = resolveCardFlags(immersiveCardStateMetadata(), &flags);
+    });
+    if (!available) return NO;
+    ptrdiff_t offset = ivar_getOffset(stateIvar);
+    size_t size = class_getInstanceSize([pluginView class]);
+    if (offset < (ptrdiff_t)sizeof(void*) || (size_t)offset >= size ||
+        (size_t)MAX(flags.panning, flags.chromeFaded) >= size - (size_t)offset) return NO;
+
+    const uint8_t* state = (const uint8_t*)(__bridge void*)pluginView + offset;
+    uint64_t displayModeCase;
+    memcpy(&displayModeCase, state, sizeof(displayModeCase));
     uint8_t displayModeTag = state[8];
-
-    BOOL visible =
-        displayModeTag == 1 && (displayModeCase < 1 || displayModeCase > 3);
-
-    if (visible) {
-        BOOL panning = NO, chromeFaded = NO;
-        if (cardStateBoolField(state, "isPanningBetweenCards",
-                               &panning) &&
-            panning) {
-            visible = NO;
-        } else if (cardStateBoolField(state,
-                                      "isChromeFadedOutWhilePanning",
-                                      &chromeFaded) &&
-                   chromeFaded) {
-            visible = NO;
-        }
-    }
+    if (displayModeTag > 1 || (displayModeTag == 1 && displayModeCase > 5) ||
+        state[flags.panning] > 1 || state[flags.chromeFaded] > 1) return NO;
+    BOOL visible = displayModeTag == 1 && (displayModeCase == 0 || displayModeCase > 3) &&
+                   !state[flags.panning] && !state[flags.chromeFaded];
 
     *outAlpha = visible ? 1.0 : 0.0;
     return YES;

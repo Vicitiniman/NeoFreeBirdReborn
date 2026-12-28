@@ -962,7 +962,7 @@ def main() -> None:
         compatibility_add_account_entry,
         (
             "BHTCompatibilitySignInIsAvailable()",
-            "BHTNativeAddAccountCompletionGetterIsSupported()",
+            "BHTHostAccountSwitchSignatureIsSupported()",
             '@"COMPATIBILITY_SIGN_IN_ADD_ACCOUNT_ACTION"',
             '@"NeoFreeBird.CompatibilityAddAccountSignIn"',
             "rightBarButtonItems",
@@ -1427,7 +1427,7 @@ def main() -> None:
             '@"credentialEntryOwner": @"x_webview"',
             '@"per_account_device_only_keychain_with_isolated_webkit"',
             '@"xAuthClientMetadataPolicy":',
-            '@"native_x_12_40_1"',
+            '@"native_x_12_55"',
             '@"xAuthClientMetadataTargetVersion":',
             '@"xAuthClientMetadataOverrideInstalled": @NO',
             '@"xAuthClientMetadataOverrideClaimed": @0',
@@ -4296,11 +4296,11 @@ def main() -> None:
             "navigation delegate"
         )
 
-    if "Version: 6.1.0-beta.77" not in (
+    if "Version: 6.1.0-beta.78" not in (
         ROOT / "control"
     ).read_text(encoding="utf-8"):
         raise AssertionError(
-            "Current compatibility changes must ship as beta.77"
+            "Current compatibility changes must ship as beta.78"
         )
 
     require_source_tokens(

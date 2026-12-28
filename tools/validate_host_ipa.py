@@ -27,16 +27,19 @@ def contract():
     support = (ROOT / 'src/Compatibility/BHTHostCompatibility.m').read_text(encoding='utf8')
     for key in ['BHTTargetAppVersion', 'BHTTargetAppBuild']:
         result[key] = re.search(r'\b' + key + r'\s*=\s*@"([^"]+)"', support)[1]
+    navigation = (ROOT / 'src/Navigation/BHTGlassNavigation.m').read_text(encoding='utf8')
+    values = re.search(r'expectedUUID\[16\] = \{([^}]+)\}', navigation)[1]
+    result['navigationUUID'] = [int(n, 16) for n in re.findall(r'0x[0-9a-fA-F]+', values)]
     return result
 
 
 def arm64_slice(data):
     if data[:4] == b'\xcf\xfa\xed\xfe':
         if struct.unpack_from('<I', data, 4)[0] != 0x100000C:
-            raise HostContractError('T1Twitter is not arm64')
+            raise HostContractError('Host framework is not arm64')
         return data
     if data[:4] not in (b'\xca\xfe\xba\xbe', b'\xca\xfe\xba\xbf'):
-        raise HostContractError('T1Twitter is not a supported Mach-O image')
+        raise HostContractError('Host framework is not a supported Mach-O image')
     count = struct.unpack_from('>I', data, 4)[0]
     wide = data[:4] == b'\xca\xfe\xba\xbf'
     size = 32 if wide else 20
@@ -51,12 +54,10 @@ def arm64_slice(data):
         if offset + length > len(data):
             raise HostContractError('Truncated arm64 slice')
         return arm64_slice(data[offset:offset + length])
-    raise HostContractError('No arm64 slice in T1Twitter')
+    raise HostContractError('No arm64 slice in host framework')
 
 
-def inspect_framework(data, expected=None):
-    expected = expected or contract()
-    data = arm64_slice(data)
+def framework_identity_and_segments(data):
     commands, command_bytes = struct.unpack_from('<II', data, 16)
     if commands > 4096 or 32 + command_bytes > len(data):
         raise HostContractError('Invalid Mach-O commands')
@@ -76,8 +77,15 @@ def inspect_framework(data, expected=None):
             segments.append((address, offset, length))
         elif cmd in (0x21, 0x2C) and size >= 20:
             if struct.unpack_from('<I', data, cursor + 16)[0]:
-                raise HostContractError('T1Twitter is encrypted')
+                raise HostContractError('Host framework is encrypted')
         cursor += size
+    return identity, segments
+
+
+def inspect_framework(data, expected=None):
+    expected = expected or contract()
+    data = arm64_slice(data)
+    identity, segments = framework_identity_and_segments(data)
     if identity != bytes(expected['kBHTT1TwitterUUID']):
         raise HostContractError('Unverified T1Twitter UUID; private Likes offsets are not valid for this image')
     base = min((a for a, o, length in segments if o == 0 and length), default=0)
@@ -106,6 +114,13 @@ def inspect_framework(data, expected=None):
             'bookmarksPanel': 6, 'nativeFactoryContract': 'matched'}
 
 
+def inspect_navigation(data, expected):
+    identity, _ = framework_identity_and_segments(arm64_slice(data))
+    if identity != bytes(expected['navigationUUID']):
+        raise HostContractError('Unverified XServiceLibraries UUID for native navigation')
+    return str(uuid.UUID(bytes=identity))
+
+
 def validate_ipa(path):
     expected = contract()
     with zipfile.ZipFile(path) as archive:
@@ -116,11 +131,14 @@ def validate_ipa(path):
         info = plistlib.loads(archive.read(plists[0]))
         if info.get('CFBundleShortVersionString') != expected['BHTTargetAppVersion'] or \
                 str(info.get('CFBundleVersion')) != expected['BHTTargetAppBuild']:
-            raise HostContractError('This port requires X 12.40.1 build 1')
+            raise HostContractError(f"This port requires X {expected['BHTTargetAppVersion']} "
+                                    f"build {expected['BHTTargetAppBuild']}")
         if info.get('CFBundleIdentifier') != 'com.atebits.Tweetie2':
             raise HostContractError('Expected the original X bundle before packaging')
         prefix = plists[0].removesuffix('Info.plist')
         result = inspect_framework(archive.read(prefix + 'Frameworks/T1Twitter.framework/T1Twitter'), expected)
+        navigation = archive.read(prefix + 'Frameworks/XServiceLibraries.framework/XServiceLibraries')
+        result['navigationUUID'] = inspect_navigation(navigation, expected)
         return {'appVersion': info['CFBundleShortVersionString'], 'appBuild': str(info['CFBundleVersion']), **result}
 
 

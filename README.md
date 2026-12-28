@@ -2,39 +2,29 @@
 
 [![Build NeoFreeBird](https://github.com/Vicitiniman/NeoFreeBirdReborn/actions/workflows/build.yml/badge.svg)](https://github.com/Vicitiniman/NeoFreeBirdReborn/actions/workflows/build.yml)
 
-NeoFreeBird is a modular enhancement tweak for X 12.24.1. It restores familiar
+NeoFreeBird is a modular enhancement tweak for X 12.55. It restores familiar
 Twitter branding and adds themes, navigation controls, media tools, timeline
 filters, and guarded compatibility options for modified installations.
 
-> **Beta software:** NeoFreeBird is built for X 12.24.1 build 1. Other X
+> **Beta software:** NeoFreeBird is built for X 12.55 build 55. Other X
 > versions may not be compatible.
 
 NeoFreeBird does not include or distribute the X app. Sideloaded and TrollStore
-builds require a decrypted X 12.24.1 IPA that you are legally authorized to use.
+builds require a decrypted X 12.55 IPA that you are legally authorized to use.
 
 ## Compatibility
 
-Beta 55 updates Compatibility Sign-in to send validated verification data
-from X instead of discarding it. Reports distinguish the HTTP status from
-X's numeric error reason; request failures, rate limits and service failures
-now have separate messages. Successful login on a device remains unverified.
-
-Beta 54 corrects the profile waterfall's alignment below the header, adds
-**Profiles > Default to Photos**, and removes the blank sidebar editor tile.
-The profile keeps its native header, Follow action, loading and access states.
-**Hide Try Grok Bot** now lives in **Edit navigation bar** and targets the
-separate sidebar promotion in X 12.24.1. Reopen X after changing this switch.
-Earlier Likes navigation, scrolling, filtering, download-label and sidebar
-persistence fixes remain included.
-See the [12.24.1 audit](docs/X12_24_1_FEATURE_AUDIT.md) for the static checks and
-the remaining device validation.
-
+Beta 78 targets X 12.55 build 55 on arm64. Packaging checks both native
+navigation frameworks against this build. The tweak uses the current settings
+list and keeps the native tab order when it cannot safely insert Settings.
+The [12.55 hook audit](docs/X12_55_HOOK_AUDIT.json) records the static checks.
+Launch, scrolling, account switching and media playback need iPhone testing.
 
 | Component | Supported target |
 | --- | --- |
-| Host app | X 12.24.1 |
-| Audited build | X 12.24.1 build 1 |
-| Minimum iOS | iOS 15.0 |
+| Host app | X 12.55 |
+| Audited build | X 12.55 build 55 |
+| Minimum iOS | iOS 15.4 |
 | Architecture | arm64 |
 | Packages | Sideloaded IPA, TrollStore TIPA, rootless DEB, rootful DEB |
 
@@ -97,9 +87,7 @@ paths. The app's own services retain account registration and credential
 storage. Updating the host app does not guarantee that X's servers will accept
 requests from every sideloaded installation.
 
-The 12.24.1 update verifies the required native selectors and retains their
-runtime signature checks. Detailed reply diagnostics remain opt-in and use
-the existing bounded capture and expiry rules.
+Detailed reply diagnostics remain opt-in and use bounded capture and expiry rules.
 
 ## Where to find things
 
@@ -128,7 +116,7 @@ can cause startup crashes and inconsistent behavior.
 
 Open **Actions > Build NeoFreeBird > Run workflow**, select the deployment
 format, and optionally choose a commit. Sideloaded and TrollStore builds also
-need a direct URL to a decrypted X 12.24.1 IPA.
+need a direct URL to a decrypted X 12.55 IPA.
 Download the package from the completed run's **Artifacts** section.
 The **sideload-payload** format compiles the injected libraries and resources
 without uploading an IPA. It is a payload ZIP, not an installable app; combine
@@ -141,7 +129,7 @@ Requirements:
 - [Theos](https://github.com/theos/theos) with an iOS 16.5 SDK
 - GNU Make, `dpkg`, `ldid`, and Python 3
 - [cyan](https://github.com/asdfzxcvbn/pyzule-rw) for IPA/TrollStore output
-- A legally obtained decrypted X 12.24.1 IPA for IPA/TrollStore builds
+- A legally obtained decrypted X 12.55 IPA for IPA/TrollStore builds
 
 ```bash
 git clone --recursive https://github.com/Vicitiniman/NeoFreeBirdReborn.git
@@ -170,7 +158,7 @@ ImageMagick's `magick` or `convert` command.
 
 ## Troubleshooting
 
-First confirm that the host app is X 12.24.1 and remove any other injected
+First confirm that the host app is X 12.55 and remove any other injected
 X/Twitter tweak.
 
 To export a report while signed out:
@@ -186,7 +174,7 @@ After signing in, use **Settings > NeoFreeBird > Debug > Export compatibility
 report**. A copy is also stored inside the app container at:
 
 ```text
-Library/Caches/BHTwitter-X12.24.1-Compatibility.json
+Library/Caches/BHTwitter-X12.55-Compatibility.json
 ```
 
 For startup crashes, also attach the newest `.ips` report and include the

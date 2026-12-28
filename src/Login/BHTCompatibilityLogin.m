@@ -2999,7 +2999,7 @@ void BHTInstallCompatibilityAddAccountSignInEntry(
     UIViewController* accountsController) {
     if (!accountsController ||
         !BHTCompatibilitySignInIsAvailable() ||
-        !BHTNativeAddAccountCompletionGetterIsSupported()) {
+        !BHTHostAccountSwitchSignatureIsSupported()) {
         return;
     }
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -3153,7 +3153,7 @@ BHTCompatibilitySignInDiagnosticSnapshot(void) {
                            @selector(viewWillAppear:)] &&
         [accountsClass instancesRespondToSelector:
                            @selector(viewDidAppear:)] &&
-        nativeAddAccountCompletionSelectorAvailable;
+        BHTHostAccountSwitchSignatureIsSupported();
     return @{
         @"targetAppVersion": BHTTargetAppVersion,
         @"appVersionSupported":
@@ -3195,7 +3195,7 @@ BHTCompatibilitySignInDiagnosticSnapshot(void) {
         @"credentialPersistence":
             @"per_account_device_only_keychain_with_isolated_webkit",
         @"xAuthClientMetadataPolicy":
-            @"native_x_12_40_1",
+            @"native_x_12_55",
         @"xAuthClientMetadataTargetVersion":
             BHTTargetAppVersion,
         @"xAuthClientMetadataOverrideInstalled": @NO,

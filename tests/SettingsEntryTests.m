@@ -1,22 +1,13 @@
 static void testSettingsEntryRoot(void) {
-    T1GenericSettingsViewController* root = [T1GenericSettingsViewController new];
-    NSCAssert(settingsVCIsRoot(root), @"A settings root outside a UIKit navigation stack must remain reachable");
     UINavigationController* navigation = [UINavigationController new];
     UIViewController* wrapper = [UIViewController new];
-    root.navigationController = navigation;
-    navigation.viewControllers = @[wrapper, root];
-    NSCAssert(settingsVCIsRoot(root), @"A non-settings wrapper can precede the native settings root");
-    T1GenericSettingsViewController* child = [T1GenericSettingsViewController new];
-    child.navigationController = navigation;
-    navigation.viewControllers = @[root, child];
-    NSCAssert(!settingsVCIsRoot(child), @"A settings subpage is not another root");
-    child.navigationController = nil;
-    child.parentViewController = wrapper;
-    wrapper.parentViewController = root;
-    NSCAssert(!settingsVCIsRoot(child), @"A custom stack's descendant settings page is not a root");
     Class listClass = objc_allocateClassPair(UIViewController.class, "XSettings.SettingsListViewController", 0);
     objc_registerClassPair(listClass);
     UIViewController* list = [listClass new];
+    list.navigationController = navigation;
+    navigation.viewControllers = @[wrapper, list];
+    NSCAssert(BHTSettingsEntryIsRootController(list), @"A wrapper can precede the first settings screen");
+    list.navigationController = nil;
     NSCAssert(BHTSettingsEntryIsContainer(list) && BHTSettingsEntryIsRootController(list),
               @"The current XSettings root is recognized without the old settings class");
     UIViewController* nestedList = [listClass new];

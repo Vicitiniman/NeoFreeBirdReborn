@@ -1,5 +1,6 @@
 #import "Likes/BHTLikesTab.h"
 #import "Likes/BHTNativeLikesContract.h"
+#import "Compatibility/BHTHostCompatibility.h"
 #import "Navigation/BHTGlassNavigation.h"
 #import "Navigation/BHTLiquidGlassDesign.h"
 
@@ -35,7 +36,7 @@ static char kBHTNativeLikesControllerKey;
 static char kBHTNativeLikesNavigationKey;
 static char kBHTNativeLikesTabViewKey;
 static char kBHTInitialResetPanMarkerKey;
-static const long long kBHTLikesPanelID = 6; // X 12.40.1 Bookmarks panel
+static const long long kBHTLikesPanelID = 6; // X 12.55 Bookmarks panel
 
 static NSObject* BHTLikesDiagnosticsLock(void) {
     static NSObject* lock;
@@ -204,75 +205,24 @@ static id BHTCurrentAccount(void) {
                : nil;
 }
 
-static id BHTInvokeAccountFactory(id receiver, SEL selector, id account) {
-    if (!receiver || !selector || ![receiver respondsToSelector:selector]) return nil;
-    NSMethodSignature* signature = [receiver methodSignatureForSelector:selector];
-    if (!signature || signature.numberOfArguments != 3 ||
-        signature.methodReturnLength == 0) {
-        return nil;
-    }
-    NSInvocation* invocation = [NSInvocation invocationWithMethodSignature:signature];
-    invocation.target = receiver;
-    invocation.selector = selector;
-    id argument = account;
-    [invocation setArgument:&argument atIndex:2];
-    [invocation invoke];
-    __unsafe_unretained id result = nil;
-    [invocation getReturnValue:&result];
-    return result;
-}
-
 static UIViewController* BHTMakeNativeLikesController(id account) {
-    Class factoryClass = NSClassFromString(@"T1URTFavoritesViewControllerFactory");
-    NSArray<NSString*>* selectors = @[
-        @"makeViewControllerWithAccount:",
-        @"viewControllerWithAccount:",
-        @"makeFavoritesViewControllerWithAccount:",
-        @"favoritesViewControllerWithAccount:"
-    ];
-    // Prefer the dedicated Favorites factory: unlike Activity History it needs
-    // no guessed tab enum.
-    for (NSString* name in selectors) {
-        id result = BHTInvokeAccountFactory(factoryClass,
-                                            NSSelectorFromString(name), account);
-        if ([result isKindOfClass:UIViewController.class]) return result;
-    }
-
-    id factory = [factoryClass respondsToSelector:@selector(new)]
-                     ? [factoryClass new]
-                     : nil;
-    for (NSString* name in selectors) {
-        id result = BHTInvokeAccountFactory(factory,
-                                            NSSelectorFromString(name), account);
-        if ([result isKindOfClass:UIViewController.class]) return result;
-    }
-
-    // X 12.9 also exposes Likes through Activity History. Keep this as the
-    // compatibility fallback and report the selector so device logs can
-    // confirm whether it remains available.
+    // 12.55 removed the standalone Favorites factory. Activity History still
+    // takes an account and a one-based tab (4 = Likes). Reject an ABI change
+    // before passing a register-sized value or reading the object result.
+    if (!account || !BHTIsSupportedHost()) return nil;
     Class bridge = NSClassFromString(@"T1ActivityHistoryBridge");
-    SEL bridgeSelector =
-        NSSelectorFromString(@"makeActivityHistoryViewControllerWithAccount:initialTab:");
-    if ([bridge respondsToSelector:bridgeSelector]) {
-        NSMethodSignature* signature = [bridge methodSignatureForSelector:bridgeSelector];
-        if (signature.numberOfArguments == 4) {
-            NSInvocation* invocation = [NSInvocation invocationWithMethodSignature:signature];
-            invocation.target = bridge;
-            invocation.selector = bridgeSelector;
-            id accountArgument = account;
-            // X 12.9's bridge enum is one-based even though its segmented
-            // control is zero-based: 3 opens Articles and 4 opens Likes. The
-            // device report confirms this bridge is the available factory.
-            NSInteger likesTab = 4;
-            [invocation setArgument:&accountArgument atIndex:2];
-            [invocation setArgument:&likesTab atIndex:3];
-            [invocation invoke];
-            __unsafe_unretained id result = nil;
-            [invocation getReturnValue:&result];
-            if ([result isKindOfClass:UIViewController.class]) return result;
-        }
-    }
-    return nil;
+    SEL selector = NSSelectorFromString(@"makeActivityHistoryViewControllerWithAccount:initialTab:");
+    Method method = class_getClassMethod(bridge, selector);
+    if (!method) return nil;
+    NSMethodSignature* signature = [NSMethodSignature signatureWithObjCTypes:method_getTypeEncoding(method)];
+    if (signature.numberOfArguments != 4 ||
+        signature.methodReturnType[0] != '@' ||
+        [signature getArgumentTypeAtIndex:2][0] != '@' ||
+        strcmp([signature getArgumentTypeAtIndex:3], @encode(NSInteger)) != 0) return nil;
+
+    NSInteger likesTab = 4;
+    id result = ((id (*)(id, SEL, id, NSInteger))objc_msgSend)(bridge, selector, account, likesTab);
+    return [result isKindOfClass:UIViewController.class] ? result : nil;
 }
 
 #pragma mark - Media model extraction
@@ -3907,7 +3857,7 @@ static uintptr_t BHTT1TwitterImageBase(void) {
                 (const struct mach_header_64*)_dyld_get_image_header(index);
             if (!header || header->magic != MH_MAGIC_64) return 0;
             // Exact binary identity gates every read of a private offset.
-            // X 12.40.1 build 1; a later app fails closed before dereferencing.
+            // X 12.55 build 55; a later app fails closed before dereferencing.
             const uint8_t* cursor = (const uint8_t*)(header + 1);
             const uint8_t* end = cursor + header->sizeofcmds;
             for (uint32_t commandIndex = 0; commandIndex < header->ncmds; commandIndex++) {
@@ -3935,7 +3885,7 @@ static id BHTMakeNativeBookmarksEntry(void) {
         return nil;
     }
 
-    // X 12.40.1 build 1's own panel-entry switch. Its case 6 allocates and
+    // X 12.55 build 55's own panel-entry switch. Its case 6 allocates and
     // initializes BookmarksAppNavigationTabEntry with the current account.
     // Validate the switch prologue, panel-6 jump-table target, and invariant
     // case instructions before calling so another X build is skipped safely
@@ -3948,7 +3898,7 @@ static id BHTMakeNativeBookmarksEntry(void) {
     const uint32_t* bookmarksCase =
         (const uint32_t*)(imageBase +
                           kBHTBookmarksFactoryCaseOffset);
-    // The 12.40 factory has 26 panel cases and a 16-bit jump table; the
+    // The 12.55 factory has 27 panel cases and a 16-bit jump table; the
     // older 8-bit load silently selected the wrong case on this release.
     if (memcmp(instructions, kBHTEntryFactoryPrologue, sizeof(kBHTEntryFactoryPrologue)) != 0 ||
         jumpTable[kBHTLikesPanelID] != kBHTBookmarksFactoryJump ||

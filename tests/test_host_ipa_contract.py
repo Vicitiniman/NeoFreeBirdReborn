@@ -15,7 +15,7 @@ class HostContractTests(unittest.TestCase):
         self.contract = copy.deepcopy(host.contract())
         self.contract.update(kBHTEntryFactoryOffset=256,
                              kBHTEntryFactoryJumpTableOffset=448,
-                             kBHTBookmarksFactoryCaseOffset=256+64+0x39*4)
+                             kBHTBookmarksFactoryCaseOffset=256+64+self.contract['kBHTBookmarksFactoryJump']*4)
         data = bytearray(768)
         struct.pack_into('<8I', data, 0, 0xFEEDFACF, 0x100000C, 0, 6, 3, 120, 0, 0)
         struct.pack_into('<II16sQQQQiiII', data, 32, 0x19, 72, b'__TEXT', 0, 768, 0, 768, 5, 5, 0, 0)
@@ -26,11 +26,20 @@ class HostContractTests(unittest.TestCase):
                                       ('kBHTBookmarksFactoryCaseOffset', 'kBHTBookmarksFactoryCase')]:
             words = self.contract[words_key]
             struct.pack_into('<'+'I'*len(words), data, self.contract[offset_key], *words)
-        struct.pack_into('<H', data, 448+6*2, 0x39)
+        struct.pack_into('<H', data, 448+6*2, self.contract['kBHTBookmarksFactoryJump'])
         self.data = data
 
     def test_matching_arm64_contract(self):
         self.assertEqual(host.inspect_framework(self.data, self.contract)['jumpTableBits'], 16)
+
+    def test_navigation_requires_its_own_image(self):
+        with self.assertRaisesRegex(host.HostContractError, 'XServiceLibraries'):
+            host.inspect_navigation(self.data, self.contract)
+        self.data[112:128] = bytes(self.contract['navigationUUID'])
+        self.assertTrue(host.inspect_navigation(self.data, self.contract))
+        self.data[125] ^= 1
+        with self.assertRaisesRegex(host.HostContractError, 'XServiceLibraries'):
+            host.inspect_navigation(self.data, self.contract)
 
     def test_same_version_with_different_image_is_rejected(self):
         self.data[112] ^= 1
@@ -44,7 +53,7 @@ class HostContractTests(unittest.TestCase):
 
     def test_old_byte_jump_table_cannot_pass_halfword_check(self):
         self.data[448:500] = bytes(52)
-        self.data[448+6] = 0x39
+        self.data[448+6] = self.contract['kBHTBookmarksFactoryJump']
         with self.assertRaisesRegex(host.HostContractError, '16-bit'):
             host.inspect_framework(self.data, self.contract)
 
@@ -56,6 +65,13 @@ class HostContractTests(unittest.TestCase):
     def test_out_of_segment_address_is_rejected(self):
         self.contract['kBHTEntryFactoryJumpTableOffset'] = 800
         with self.assertRaisesRegex(host.HostContractError, 'outside'):
+            host.inspect_framework(self.data, self.contract)
+
+    def test_unexpected_jump_target_is_rejected(self):
+        self.contract["kBHTBookmarksFactoryCaseOffset"] += 4
+        words = self.contract["kBHTBookmarksFactoryCase"]
+        struct.pack_into('<' + 'I' * len(words), self.data, self.contract["kBHTBookmarksFactoryCaseOffset"], *words)
+        with self.assertRaisesRegex(host.HostContractError, 'Jump target'):
             host.inspect_framework(self.data, self.contract)
 
     def test_fat_image_selects_the_arm64_slice(self):

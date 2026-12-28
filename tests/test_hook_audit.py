@@ -21,6 +21,9 @@ class HookAuditTests(unittest.TestCase):
 %new
 - (void)tweakAddition { }
 %end
+%hook PostView
+- (void)setBackgroundColor:(id)color { %orig; }
+%end
 %hook AppModel
 - (BOOL)removedFeature { return %orig; }
 %end
@@ -28,10 +31,11 @@ class HookAuditTests(unittest.TestCase):
             native = {'types': 'q24@0:8@16', 'address': 123}
             result = audit.hooks({'classes': {
                 'ActivityController': {'superclass': 'UIViewController', 'methods': {'-numberOfTabsIn:': native}},
+                'PostView': {'superclass': 'UIView', 'methods': {}},
                 'AppModel': {'superclass': 'NSObject', 'methods': {}}
             }})
             self.assertEqual([r['status'] for r in result],
-                             ['missing-method', 'present', 'system-runtime', 'new', 'missing-method'])
+                             ['missing-method', 'present', 'system-runtime', 'new', 'system-runtime', 'missing-method'])
 
 
 if __name__ == '__main__':

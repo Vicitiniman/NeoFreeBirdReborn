@@ -21,6 +21,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "branding"))
 import ipa_branding as branding
+from validate_host_ipa import validate_ipa
 
 LIBRARIES = ("libsubstrate.dylib", "zxPluginsInject.dylib", "libbhFLEX.dylib", "BHTwitter.dylib")
 
@@ -91,27 +92,27 @@ def main():
     parser.add_argument("ipa", type=Path)
     parser.add_argument("payload", type=Path, help="NeoFreeBird-sideload-payload.zip from Actions")
     parser.add_argument("--substrate", type=Path, required=True, help="Authorized arm64 hook runtime exporting MSHookMessageEx and MSHookFunction")
-    parser.add_argument("--audit", type=Path, default=ROOT / "docs/X12_24_1_HOOK_AUDIT.json")
+    parser.add_argument("--audit", type=Path, default=ROOT / "docs/X12_55_HOOK_AUDIT.json")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.output.resolve() == args.ipa.resolve() or args.output.exists():
         raise ValueError("Choose a new output path; the source IPA is never overwritten")
+    host = validate_ipa(args.ipa)
+    source_digest = digest(args.ipa)
     audit = json.loads(args.audit.read_text(encoding="utf8"))
-    if digest(args.ipa) != audit["ipa_sha256"]:
-        raise ValueError("The IPA does not match the binary used for the hook audit")
+    if source_digest != audit["ipa_sha256"] or any(k.startswith("missing") and n for k, n in audit["counts"].items()):
+        raise ValueError("The hook audit must match the source IPA and have no missing targets")
     substrate = lief.MachO.parse(str(args.substrate))
     exported = {symbol.name for symbol in substrate.at(0).symbols if symbol.value or symbol.has_export_info}
     if not {"_MSHookFunction", "_MSHookMessageEx"}.issubset(exported):
         raise ValueError("The supplied hook runtime is missing required exports")
-    report = {"source_ipa_sha256": digest(args.ipa), "payload_sha256": digest(args.payload),
+    report = {"source_ipa_sha256": source_digest, "host_contract": host, "payload_sha256": digest(args.payload),
               "substrate_sha256": digest(args.substrate), "signing": "Unsigned; resign with a sideloading tool", "libraries": {}}
     with tempfile.TemporaryDirectory(prefix="nfb-local-ipa-") as directory:
         work = Path(directory)
         with zipfile.ZipFile(args.ipa) as source:
             info_name = next(n for n in source.namelist() if n.startswith("Payload/") and n.count("/") == 2 and n.endswith("/Info.plist"))
             info = plistlib.loads(source.read(info_name))
-            if (info.get("CFBundleIdentifier"), info.get("CFBundleShortVersionString"), info.get("CFBundleVersion")) != ("com.atebits.Tweetie2", "12.24.1", "1"):
-                raise ValueError("Expected X 12.24.1 build 1")
             app_prefix = str(PurePosixPath(info_name).parent) + "/"
             app = work / app_prefix
             executable = app_prefix + info["CFBundleExecutable"]
@@ -169,7 +170,7 @@ def main():
             if not any(n.startswith(app_prefix + "BHTwitter.bundle/") for n in result.namelist()): raise ValueError("Missing settings resources")
         report["output_sha256"] = digest(args.output)
         report["output_bytes"] = args.output.stat().st_size
-        report["host_version"] = "12.24.1 (1)"
+        report["host_version"] = f"{host['appVersion']} ({host['appBuild']})"
         args.output.with_suffix(".package.json").write_text(json.dumps(report, indent=2), encoding="utf8")
         print(json.dumps({"output": str(args.output.resolve()), "bytes": report["output_bytes"], "sha256": report["output_sha256"]}, indent=2))
 

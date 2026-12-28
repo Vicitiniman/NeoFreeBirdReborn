@@ -845,10 +845,6 @@ BHTInstallURTSensitiveStatusDecisionHook(void) {
     return [BHTSettings boolForKey:@"hide_promoted"] ? NO : %orig;
 }
 
-- (BOOL)isDoubleMaxZoomFor4KImagesEnabled {
-    return [BHTSettings boolForKey:@"auto_highest_load"] ? YES : %orig;
-}
-
 - (BOOL)photoUploadHighQualityImagesSettingIsVisible {
     return ([BHTSettings boolForKey:@"auto_highest_load"] ||
             [BHTSettings boolForKey:@"media_upload_4k_enabled"]) ? YES : %orig;

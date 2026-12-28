@@ -63,7 +63,7 @@
 
 %group BHTCompatibilityPrimaryAddAccountHook
 %hook T1AccountsViewController
-- (void)private_startLoginFlowWithSender:(id)sender {
+- (void)private_startLoginFlow {
     if (BHTSecureWebSessionSignInIsAvailable()) {
         BHTPresentCompatibilitySignInForAddingAccount(self); return;
     }
@@ -133,7 +133,8 @@
                 @selector(viewDidAppear:)]) {
             %init(BHTCompatibilityAddAccountHooks);
         }
-        if (class_getInstanceMethod(accountsController, @selector(private_startLoginFlowWithSender:))) {
+        if (BHTAccountLoginEntryMethodIsSupported(class_getInstanceMethod(
+                accountsController, @selector(private_startLoginFlow)))) {
             %init(BHTCompatibilityPrimaryAddAccountHook);
         }
     }

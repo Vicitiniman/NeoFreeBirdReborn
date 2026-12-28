@@ -12,5 +12,6 @@ FOUNDATION_EXPORT BOOL BHTHostVersionIsSupported(NSString* _Nullable version,
                                                NSString* _Nullable build);
 FOUNDATION_EXPORT BOOL BHTIsSupportedHost(void);
 FOUNDATION_EXPORT BOOL BHTAccountRemovalMethodIsSupported(Method _Nullable method);
+FOUNDATION_EXPORT BOOL BHTAccountLoginEntryMethodIsSupported(Method _Nullable method);
 
 NS_ASSUME_NONNULL_END

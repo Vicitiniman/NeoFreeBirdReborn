@@ -24,8 +24,10 @@ static BOOL BHTGlassABIIsSupported(void) {
             !strstr(info.dli_fname, "/XServiceLibraries.framework/XServiceLibraries")) return;
         const struct mach_header_64* header = info.dli_fbase;
         if (header->magic != MH_MAGIC_64 || header->ncmds > 4096 || header->sizeofcmds > 1048576) return;
-        const uint8_t expectedUUID[16] = {0x97, 0x79, 0xc1, 0x06, 0xb1, 0xda, 0x3e, 0x48,
-                                          0x99, 0x5d, 0x4a, 0xea, 0xae, 0xa9, 0x57, 0x4a};
+        const uint8_t expectedUUID[16] = {
+            0x98, 0x46, 0xa1, 0xf1, 0x90, 0xfa, 0x3e, 0x16,
+            0x95, 0x62, 0x33, 0x98, 0x8a, 0x7c, 0xc4, 0xf4
+        };
         const uint8_t* cursor = (const uint8_t*)(header + 1);
         const uint8_t* end = cursor + header->sizeofcmds;
         for (uint32_t i = 0; i < header->ncmds && cursor + sizeof(struct load_command) <= end; i++) {

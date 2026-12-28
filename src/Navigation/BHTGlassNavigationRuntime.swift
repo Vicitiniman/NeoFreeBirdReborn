@@ -56,10 +56,9 @@ public final class BHTGlassNavigationRuntime: NSObject {
 
     @objc(needsUpdateForController:account:generation:)
     public static func needsUpdate(for controller: AnyObject, account: AnyObject?, generation: UInt) -> Bool {
-        guard let cache = caches[ObjectIdentifier(controller)] else { return true }
+        guard let cache = caches[ObjectIdentifier(controller)], cache.controller === controller else { return true }
         if cache.applying { return false }
-        guard
-              cache.account === account, cache.generation == generation,
+        guard cache.account === account, cache.generation == generation,
               let ivar = class_getInstanceVariable(type(of: controller), "orderedTabs") else { return true }
         let offset = ivar_getOffset(ivar)
         guard offset >= MemoryLayout<UInt>.size,
@@ -123,11 +122,17 @@ public final class BHTGlassNavigationRuntime: NSObject {
                          image: UIImage, selectedImage: UIImage,
                          factory: @escaping () -> UIViewController) -> T? {
         guard Mirror(reflecting: template).displayStyle == .struct,
-        let fields = storedFields(T.self), let identifier = fields["identifier"], let icon = fields["icon"],
+        let fields = storedFields(T.self), fields.count == 8,
+        let identifier = fields["identifier"], let icon = fields["icon"],
         let selectedIcon = fields["selectedIcon"], let label = fields["accessibilityLabel"],
         let root = fields["makeRootViewController"],
         icon.type == UIImage.self, selectedIcon.type == UIImage.self,
         label.type == String.self, root.type == (() -> UIViewController).self,
+        // X 12.55 added a per-tab interceptor. Carrying an existing
+        // interceptor into Settings or Likes can redirect a tap to its donor.
+        let interceptor = field(template, "tapInterceptor"),
+        Mirror(reflecting: interceptor).displayStyle == .optional,
+        Mirror(reflecting: interceptor).children.isEmpty,
         let longPress = field(template, "longPressAction"),
         Mirror(reflecting: longPress).displayStyle == .optional,
         Mirror(reflecting: longPress).children.isEmpty,
@@ -247,13 +252,18 @@ public final class BHTGlassNavigationRuntime: NSObject {
                                              generation: UInt, visiblePages: [String], registry: [[String: Any]],
                                              settingsFactory: @escaping () -> UIViewController,
                                              likesFactory: @escaping () -> UIViewController) -> [[String: Any]] {
-        guard !current.isEmpty, current.allSatisfy({ rawID($0) != nil }) else { return [] }
+        guard !current.isEmpty else { return [] }
         let currentStorage = withUnsafeBytes(of: current) { $0.load(as: UInt.self) }
         if cache.generation == generation && cache.lastStorage == currentStorage { return cache.metadata }
-        let incoming = current.filter { !(rawID($0)?.hasPrefix("nfb.") ?? true) }
+        let currentIDs = current.compactMap(rawID)
+        guard currentIDs.count == current.count, Set(currentIDs).count == current.count else {
+            diagnostics["state"] = "invalidNativeIdentifiers"
+            return []
+        }
+        let incoming = zip(current, currentIDs).compactMap { tab, id in id.hasPrefix("nfb.") ? nil : tab }
         // Keep hidden native descriptors so toggles can restore them. Replace
         // cached values when X supplies fresh descriptors for the same ID.
-        var originals = current.contains(where: { rawID($0)?.hasPrefix("nfb.") == true })
+        var originals = currentIDs.contains(where: { $0.hasPrefix("nfb.") })
             ? cache.originals as? [Element] ?? [] : []
         for tab in incoming {
             if let index = originals.firstIndex(where: { rawID($0) == rawID(tab) }) { originals[index] = tab }
@@ -301,15 +311,28 @@ public final class BHTGlassNavigationRuntime: NSObject {
                 if settingsTab != nil && (!visiblePages.contains("likes") || likesTab != nil) { break }
             }
         }
+        guard let settingsTab else {
+            // Retain all native destinations if every template carries a
+            // host-owned action. Remember this input so layout stays idle.
+            cache.generation = generation
+            cache.lastStorage = currentStorage
+            cache.metadata = metadata
+            diagnostics = ["state": "noSafeTemplate", "settingsDestinationInstalled": false,
+                           "likesDestinationInstalled": false]
+            return metadata
+        }
         if let likesTab {
             let rank = homeRecognized ? visiblePages.firstIndex(of: "likes") ?? ordered.count : ordered.count
             ordered.insert(likesTab, at: min(rank, ordered.count))
         }
         // Both compact phones and the iPad rail have room for at least five
         // items in this host. Keep settings among those first five.
-        if let settingsTab { ordered.insert(settingsTab, at: min(4, ordered.count)) }
-        let currentIDs = current.compactMap(rawID)
+        ordered.insert(settingsTab, at: min(4, ordered.count))
         let wantedIDs = ordered.compactMap(rawID)
+        guard wantedIDs.count == ordered.count, Set(wantedIDs).count == wantedIDs.count else {
+            diagnostics["state"] = "invalidReplacementIdentifiers"
+            return []
+        }
         let nativeSelected = field(controller, "selectedIdentifier").flatMap { field($0, "rawValue") as? String }
         let selected = nativeSelected.flatMap { wantedIDs.contains($0) ? $0 : nil } ?? wantedIDs[0]
         var applied = currentIDs == wantedIDs && cache.generation == generation
@@ -319,10 +342,10 @@ public final class BHTGlassNavigationRuntime: NSObject {
         cache.generation = generation
         cache.lastStorage = replacing ? withUnsafeBytes(of: ordered) { $0.load(as: UInt.self) } : currentStorage
         cache.metadata = metadata
-        diagnostics = ["state": settingsTab == nil ? "nativeLayoutPreservedSettingsUnavailable" : "installed",
+        diagnostics = ["state": "installed",
                        "nativePages": originals.compactMap { rawID($0).flatMap { canonicalPage($0, registry: registry) } },
                        "visiblePages": wantedIDs.compactMap { canonicalPage($0, registry: registry) },
-                       "unrecognizedNativeCount": unknown.count, "settingsDestinationInstalled": settingsTab != nil,
+                       "unrecognizedNativeCount": unknown.count, "settingsDestinationInstalled": true,
                        "nativeHomeRecognized": homeRecognized, "customOrderApplied": homeRecognized,
                        "likesDestinationInstalled": likesTab != nil, "concreteDescriptorType": String(reflecting: Element.self)]
         return metadata

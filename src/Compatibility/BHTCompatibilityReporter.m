@@ -1538,7 +1538,6 @@ static NSArray* BHTRuntimeProbes(void) {
         BHTProbe(@"images", @"T1StandardStatusAttachmentViewAdapter", @"displayType", NO),
         BHTProbe(@"images", @"TFNTwitterAccount", @"isLoadingHighestQualityImageVariantPermitted", NO),
         BHTProbe(@"images", @"TFNTwitterAccount", @"photoUploadHighQualityImagesSettingIsVisible", NO),
-        BHTProbe(@"images", @"TFNTwitterAccount", @"isDoubleMaxZoomFor4KImagesEnabled", NO),
         BHTProbe(@"video", @"TFSTwitterEntityMediaVideoInfo", @"variants", NO),
         BHTProbe(@"video", @"TFSTwitterEntityMediaVideoInfo", @"primaryUrl", NO),
         BHTProbe(@"video", @"TFSTwitterEntityMedia", @"allowDownload", NO),
@@ -1561,8 +1560,6 @@ static NSArray* BHTRuntimeProbes(void) {
         BHTProbe(@"messages", @"_TtC14DMConversation26ConversationViewController", @"viewDidLoad", NO),
 
         BHTProbe(@"likes", @"T1ActivityHistoryBridge", @"makeActivityHistoryViewControllerWithAccount:initialTab:", YES),
-        BHTProbe(@"likes", @"T1URTFavoritesViewControllerFactory", @"makeViewControllerWithAccount:", YES),
-        BHTProbe(@"likes", @"T1URTFavoritesViewControllerFactory", @"viewControllerWithAccount:", YES),
         BHTProbe(@"likes", @"T1TabbedAppNavigationViewController", @"setVisibleTabEntries:", NO),
         BHTProbe(@"likes", @"T1TabbedAppNavigationViewController", @"recalculateVisiblePanels", NO),
         BHTProbe(@"likes", @"T1TabView", @"scribePage", NO),
@@ -1657,7 +1654,6 @@ static NSArray* BHTRuntimeProbes(void) {
         BHTProbe(@"grok", @"TTAStatusInlineAnalyticsButton", @"init", NO),
         BHTProbe(@"grok", @"T1StatusPhotoEditorHandler", @"photoEditorCanEditWithGrok:", NO),
 
-        BHTProbe(@"settings", @"T1GenericSettingsViewController", @"viewWillAppear:", NO),
         BHTProbe(@"settings", @"XSettings.SettingsListViewController", @"viewWillAppear:", NO),
         BHTProbe(@"settings", @"T1TwitterSwift.SettingsChromeViewController", @"viewDidLoad", NO),
         BHTProbe(@"glassNavigation", @"T1TwitterSwift.XTabbedAppNavigationViewController", @"viewDidAppear:", NO),
@@ -1724,10 +1720,10 @@ static NSArray* BHTRuntimeProbes(void) {
         BHTProbe(@"compatibilitySignIn", @"TNUServiceHTTPConfiguration", @"configurationForForegroundRetriableRequest", YES),
         BHTProbe(@"compatibilitySignIn", @"TFNTwitterAccount", @"initWithUsername:userID:", NO),
         BHTProbe(@"compatibilitySignIn", @"TFNTwitterAccount", @"updateUserInfoAndCredentialsWithToken:secret:username:", NO),
-        BHTProbe(@"compatibilitySignIn", @"T1LoginChallengeFactory", @"loginChallengeWithMode:loginType:requestID:user:userID:URLString:loginCause:", YES),
+        BHTProbe(@"legacyPasswordSignIn", @"T1LoginChallengeFactory", @"loginChallengeWithMode:loginType:requestID:user:userID:URLString:loginCause:", YES),
         BHTProbe(@"compatibilitySignIn", @"T1AccountsViewController", @"viewWillAppear:", NO),
         BHTProbe(@"compatibilitySignIn", @"T1AccountsViewController", @"viewDidAppear:", NO),
-        BHTProbe(@"compatibilitySignIn", @"T1AccountsViewController", @"didAddAccountBlock", NO)
+        BHTProbe(@"compatibilitySignIn", @"T1AccountsViewController", @"private_startLoginFlow", NO)
     ];
 }
 
@@ -1901,7 +1897,6 @@ static NSURL* BHTWriteCompatibilityReportNow(
         @"navigationEntryClasses": BHTNavigationEntryClassSnapshot(),
         @"navigationMethods": BHTNavigationMethodSnapshot(),
         @"glassNavigationRuntime": BHTGlassNavigationDiagnosticSnapshot(),
-        @"settingsEntryRuntime": BHTSettingsEntryDiagnosticSnapshot(),
         @"modernSettingsEntryRuntime": BHTModernSettingsEntryDiagnosticSnapshot(),
         @"liquidGlassDesignRuntime": BHTLiquidGlassDesignDiagnosticSnapshot(),
         @"composeButtonVisibilityRuntime": BHTComposeButtonVisibilityDiagnostics(),

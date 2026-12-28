@@ -101,7 +101,7 @@
 "COMPATIBILITY_SIGN_IN_PREPARING" = "Preparing X's sign-in request…";
 "COMPATIBILITY_SIGN_IN_CONTACTING_X" = "Contacting X…";
 "COMPATIBILITY_SIGN_IN_REQUIRED_ERROR" = "Enter both your account identifier and password.";
-"COMPATIBILITY_SIGN_IN_VERSION_ERROR" = "This version of Compatibility Sign-in supports X 12.40.1 build 1. Install the matching NeoFreeBird build to continue.";
+"COMPATIBILITY_SIGN_IN_VERSION_ERROR" = "This version of Compatibility Sign-in supports X 12.55 build 55. Install the matching NeoFreeBird build to continue.";
 "COMPATIBILITY_SIGN_IN_RUNTIME_ERROR" = "The guarded compatibility account service is unavailable in this X build. Export a pre-login compatibility report so its selector checks can be reviewed.";
 "COMPATIBILITY_SIGN_IN_REJECTED_ERROR" = "X did not accept this sign-in. If your details work on x.com, use Share Report so we can check why the app was rejected.";
 "COMPATIBILITY_SIGN_IN_REQUEST_ERROR" = "X could not complete this compatibility request. This does not confirm an incorrect password. Use Share Report to help diagnose the failure.";
