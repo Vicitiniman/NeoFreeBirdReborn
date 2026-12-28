@@ -29,6 +29,7 @@ on:
           - macos-15-intel
           - macos-15
           - macos-26
+          - macos-26-intel
       sdk_version:
         description: "iOS SDK Version"
         default: "16.5"
