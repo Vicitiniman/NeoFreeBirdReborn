@@ -28,10 +28,30 @@ private final class Controller: NSObject {
     var selectedIdentifier = Identifier(rawValue: "home")
     init(_ tabs: [Tab]) { orderedTabs = tabs }
 }
+private enum TestIcon: String { case plus, compose, composeDm, composeLists, plusCircle }
+private struct AccessoryAction { var icon: TestIcon }
+private final class AccessoryButton { var action: AccessoryAction? }
+private final class AccessoryHost {
+    let id: Identifier
+    let contentView = AccessoryButton()
+    init(_ id: String) { self.id = Identifier(rawValue: id) }
+}
 private final class FactoryCapture { let marker = "retained-factory" }
 
 @main struct GlassNavigationTests {
     static func main() {
+        let host = AccessoryHost("fab")
+        let dock = AccessoryHost("docks.toggle")
+        dock.contentView.action = AccessoryAction(icon: .plus)
+        precondition(!BHTGlassNavigationRuntime.isFloatingAccessory(dock))
+        precondition(BHTGlassNavigationRuntime.isFloatingAccessory(host))
+        precondition(!BHTGlassNavigationRuntime.hasPostAction(host))
+        for icon in [TestIcon.plus, .compose, .composeDm, .composeLists, .plusCircle] {
+            host.contentView.action = AccessoryAction(icon: icon)
+            precondition(BHTGlassNavigationRuntime.hasPostAction(host) == (icon == .plus || icon == .compose))
+        }
+        precondition(!BHTGlassNavigationRuntime.isFloatingAccessory(NSObject()))
+        precondition(!BHTGlassNavigationRuntime.hasPostAction(NSObject()))
         func tab(_ id: String, _ revision: String = "") -> Tab {
             Tab(identifier: Identifier(rawValue: id), icon: UIImage(systemName: id)!,
                 selectedIcon: UIImage(systemName: id + ".fill")!, accessibilityLabel: id,

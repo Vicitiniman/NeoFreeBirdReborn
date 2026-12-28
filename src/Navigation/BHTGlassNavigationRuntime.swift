@@ -77,6 +77,31 @@ public final class BHTGlassNavigationRuntime: NSObject {
         return nil
     }
 
+    // X 12.55 builds the Home compose action as TabBarAccessoryID.fab
+    // with XIcon.plus. The same host class also displays unrelated controls.
+    // Read Swift fields by name and leave the host and its action unmodified.
+    @objc(isFloatingAccessory:)
+    public static func isFloatingAccessory(_ host: AnyObject) -> Bool {
+        guard let id = field(host, "id") else { return false }
+        return field(id, "rawValue") as? String == "fab"
+    }
+
+    @objc(hasPostAction:)
+    public static func hasPostAction(_ host: AnyObject) -> Bool {
+        guard let content = field(host, "contentView"),
+              let value = field(content, "action") else { return false }
+        let mirror = Mirror(reflecting: value)
+        let action: Any? = mirror.displayStyle == .optional ? mirror.children.first?.value : value
+        guard let action, let icon = field(action, "icon"),
+              Mirror(reflecting: icon).displayStyle == .enum else { return false }
+        // Avoid localized labels and enum ordinals. In particular, composeDm,
+        // composeLists and the dock expansion control have separate actions.
+        switch String(describing: icon) {
+        case "plus", "compose", "altCompose", "altComposePlus", "composeSquare": return true
+        default: return false
+        }
+    }
+
     private static func rawID(_ tab: Any) -> String? {
         guard let identifier = field(tab, "identifier") else { return nil }
         return field(identifier, "rawValue") as? String

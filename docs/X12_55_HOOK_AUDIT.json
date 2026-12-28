@@ -7,8 +7,8 @@
   },
   "ipa_sha256": "969eb2b5b0b11e09efa477f93cdf610a54c4ca4527937a00c82da21b994493a9",
   "counts": {
-    "present": 287,
-    "system-runtime": 55,
+    "present": 288,
+    "system-runtime": 57,
     "new": 9,
     "guarded-runtime-alternative": 2,
     "guarded-legacy-alias": 5
@@ -151,6 +151,26 @@
       "class": "TFNMenuSheetViewController",
       "selector": "-tfnPresentedCustomPresentFromViewController:animated:completion:",
       "types": "v36@0:8@16B24@?28"
+    },
+    {
+      "class": "T1TabbedAppNavigationViewController",
+      "selector": "-_t1_floatingActionButtonFrame",
+      "types": "{CGRect={CGPoint=dd}{CGSize=dd}}16@0:8"
+    },
+    {
+      "class": "T1TabbedAppNavigationViewController",
+      "selector": "-_t1_setUpFloatingActionButton",
+      "types": "v16@0:8"
+    },
+    {
+      "class": "T1TabbedAppNavigationViewController",
+      "selector": "-_t1_configureActionButtonForContext:animated:",
+      "types": "v28@0:8@16B24"
+    },
+    {
+      "class": "_TtC11XNavigation25TabBarAccessoryButtonView",
+      "selector": "-layoutSubviews",
+      "types": "v16@0:8"
     }
   ]
 }

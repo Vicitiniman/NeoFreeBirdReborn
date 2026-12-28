@@ -14,7 +14,7 @@ builds require a decrypted X 12.55 IPA that you are legally authorized to use.
 
 ## Compatibility
 
-Beta 79 targets X 12.55 build 55 on arm64. Packaging checks both native
+Beta 80 targets X 12.55 build 55 on arm64. Packaging checks both native
 navigation frameworks against this build. The tweak uses the current settings
 list and keeps the native tab order when it cannot safely insert Settings.
 The [12.55 hook audit](docs/X12_55_HOOK_AUDIT.json) records the static checks.
@@ -46,6 +46,8 @@ preserved where possible.
   **NeoFreeBird Settings** and **My Likes**. Hold and drag a tile or preview
   icon to reorder it, then tap **Save**. Home stays first. If you hide the
   gear, open NeoFreeBird from X’s **Settings and privacy**.
+- **Hide compose button** in Appearance controls the floating post button
+  above the glass bar. The setting takes effect without a restart.
 - **Edit sidebar** saves changes automatically. You can hide or move Grok,
   Money, Calls, Jobs, Articles, and Community Notes when X offers them.
   Settings and Help stay available.
